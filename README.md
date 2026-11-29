@@ -430,6 +430,12 @@ security task, as a common fault of machine learning in security.
 - **Placebo test.** The credibility check ran at 648 false attack starts in benign traffic.
   It accepted 5 of them (0.8%). The check permits a chance result in at most 5% of cases.
   The 5 cases are in Fuzzing and ARP MitM, where the benign traffic changes with time.
+- **The placebo test also finds the time problem of the supervised models.** For the trees
+  with standard training, it accepted 14 of 72 false attack starts in ARP MitM (19%), and 1
+  of 576 in the other eight recordings. The check gives a credible delay of 0 packets for
+  ARP MitM, and the placebo test shows that this result is not reliable: the model gives
+  the same "detection" where no attack is. With time-matched training, the placebo test
+  accepted 1 of 648 false starts.
 - **The service agrees with the training run.** The service scores the demo packets with
   the exported models. The largest relative difference from the Spark scores is less than
   1e-10, and the delays in the replay are equal to the delays of the full run.
