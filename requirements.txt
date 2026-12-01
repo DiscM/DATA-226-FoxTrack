@@ -9,5 +9,6 @@ dpkt>=1.9.8
 pytest
 matplotlib
 fastapi
+python-multipart
 uvicorn
 httpx

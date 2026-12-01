@@ -165,6 +165,22 @@ with the command `python scripts/analysis/sequential_rules.py <parquet_root> res
   (98% of the benign test packets of Mirai had an alert). It was replaced by the surprise
   -log(p) before the run of all recordings. Only Mirai was used to find this fault.
 
+## Flow GBT on the PCAP files
+
+The flow model in `models/flow_gbt/` was trained on 2026-12-01 in a cloud session, not on
+Kaggle, with the code of the merged `evil_gbt_flow_model` branch (commit 85efb7a on `main`).
+
+- **Input:** the nine PCAP files and label files of the Kaggle dataset
+  `ymirsky/network-attack-dataset-kitsune` (4.2 GB).
+- **Commands:** `python -m foxtrack.flow extract` for each recording (10 to 82 s each,
+  1,192,117 snapshots), `python -m foxtrack.flow train` (103 s, MLflow run
+  8aad457574da4c7391b575c8c22be7f3, local record not kept), then
+  `python scripts/export_flow_model.py <train_output> <flow_parquet>`.
+- **Check:** the NumPy model and Spark give the same probability for all 1,192,117 snapshots
+  (largest difference 1.7e-16).
+- **Result:** `results/flow_gbt_test_by_recording.csv` and README section "The trained flow
+  model and PCAP upload".
+
 ## Corrections
 
 Statements that were made during the project and then corrected by a later result.
