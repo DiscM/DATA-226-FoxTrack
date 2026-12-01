@@ -54,6 +54,7 @@ def run_capture(
     target_fprs=(1e-2, 1e-3, 1e-4),
     alert_rules=((1, 1), (3, 5), (10, 20)),
     smooth_windows=(1, 100),
+    sequential_rules=(),
 ):
     """Fit on benign packets, set thresholds, and measure the detection delay.
 
@@ -71,7 +72,7 @@ def run_capture(
 
     rows = evaluate_grid(
         scored["score"].to_numpy()[is_calib], test["score"].to_numpy(), test["label"].to_numpy(),
-        split.onset_in_test, target_fprs, alert_rules, smooth_windows,
+        split.onset_in_test, target_fprs, alert_rules, smooth_windows, sequential_rules,
     )
     return pd.DataFrame([{"attack": split.attack, **row} for row in rows]), test, model
 
@@ -88,6 +89,7 @@ def model_artifact(model, results: pd.DataFrame, split: OnsetSplit) -> dict:
         {"target_fpr": float(r.target_fpr), "alert_rule": r.alert_rule, "smooth_window": int(r.smooth_window),
          "k": int(r.k), "n": int(r.n), "threshold": float(r.threshold)}
         for r in results.itertuples()
+        if r.smooth_window >= 1  # the service cannot run the sequential rules yet
     ]
     return {
         "name": split.attack,

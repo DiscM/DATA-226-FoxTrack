@@ -58,6 +58,15 @@ dataset `ymirsky/network-attack-dataset-kitsune` (notebook 01) or the output of 
 | 13 | `foxtrack-04-confound-drop-clock` | 2 | 445264e | 2026-11-25 21:03 or before | 42 min 20 s | `04_confound_drop_clock_v2_mlflow.log` | `supervised_drop_clock.csv` |
 | 14 | `foxtrack-05-settings-test` | 1 | 445264e | 2026-11-25 21:03 or before | 18 min 51 s | `05_settings_test_v1.log` | `settings_test.csv`, `settings_test_summary.csv` |
 | 15 | `foxtrack-03-supervised-leave-one-out` | 2 | 410c951 | 2026-11-30 04:15 | 50 min 22 s | `03_supervised_v2.log` | `supervised_leave_one_out.csv` |
+| 16 | `foxtrack-06-relative-clock` (`VARIANT = "clock"`) | 1 | 8124168 | 2026-12-01, between 04:38 and 04:40 | 65 min 48 s | `06_relative_clock_v1.log` | `clock_auc_relative.csv`, `clock_importance_relative.csv` |
+| 17 | `foxtrack-06-relative-standard` (`VARIANT = "standard"`) | 1 | 8124168 | 2026-12-01, between 04:42 and 04:44 | 70 min 2 s | `06_relative_standard_v1.log` | `supervised_relative_standard.csv` |
+| 18 | `foxtrack-06-relative-time-matched` (`VARIANT = "time_matched"`) | 1 | 8124168 | 2026-12-01, between 04:22 and 04:24 | 48 min 55 s | `06_relative_time_matched_v1.log` | `supervised_relative_time_matched.csv` |
+| 19 | `foxtrack-06-no-jitter-clock` (`VARIANT = "clock"`, raw, no jitter) | 1 | d1185f8 | 2026-12-01, between 06:53 and 06:55 | 25 min 14 s | `06_no_jitter_clock_v1.log` | `clock_auc_raw_no_jitter.csv`, `clock_importance_raw_no_jitter.csv` |
+| 20 | `foxtrack-06-no-jitter-standard` (`VARIANT = "standard"`, raw, no jitter) | 1 | d1185f8 | 2026-12-01, between 07:05 and 07:07 | 37 min 54 s | `06_no_jitter_standard_v1.log` | `supervised_raw_no_jitter_standard.csv` |
+| 21 | `foxtrack-06-no-jitter-time-matched` (`VARIANT = "time_matched"`, raw, no jitter) | 1 | d1185f8 | 2026-12-01, between 06:49 and 06:51 | 21 min 0 s | `06_no_jitter_time_matched_v1.log` | `supervised_raw_no_jitter_time_matched.csv` |
+| 22 | `foxtrack-06-no-slow-clock` (`VARIANT = "clock"`, raw, no jitter, no slow) | 1 | 978fea6 | 2026-12-01, between 18:08 and 18:10 | 20 min 54 s | `06_no_slow_clock_v1.log` | `clock_auc_raw_no_jitter_no_slow.csv`, `clock_importance_raw_no_jitter_no_slow.csv` |
+| 23 | `foxtrack-06-no-slow-standard` (`VARIANT = "standard"`, raw, no jitter, no slow) | 1 | 978fea6 | 2026-12-01, between 18:22 and 18:24 | 33 min 33 s | `06_no_slow_standard_v1.log` | `supervised_raw_no_jitter_no_slow_standard.csv` |
+| 24 | `foxtrack-06-no-slow-time-matched` (`VARIANT = "time_matched"`, raw, no jitter, no slow) | 1 | 978fea6 | 2026-12-01, between 18:12 and 18:14 | 24 min 35 s | `06_no_slow_time_matched_v1.log` | `supervised_raw_no_jitter_no_slow_time_matched.csv` |
 
 Notes:
 
@@ -70,6 +79,19 @@ Notes:
   (largest change of a ROC-AUC: less than 1e-11; delays, false alarm counts, and recall:
   no change). The table of run 15 replaced the table of run 3. It has the alert rule "mean
   of 100", the event count, and the placebo columns.
+- Runs 16 to 18 started at 2026-12-01 03:31. A status check every 2 minutes gave the
+  completion times. The first `Wall time` of each log (37 to 42 min) is the build of the
+  relative data, before Spark starts. The relative data (about 7.8 GB) was written to `/tmp`
+  and is not in the Kaggle output. The MLflow records are in `results/mlflow/relative_*.db`.
+- Run 16 is the clock gate. Only Mirai and SSL Renegotiation pass it (clock strength below
+  0.65), so the results of runs 17 and 18 are trustworthy only for these two recordings.
+- Runs 19 to 21 use notebook 06 with `FEATURE_MODE = "raw"` and `DROP_JITTER = True`
+  (100 features, f65 to f79 removed). They started at about 06:26. The gate (run 19) passes
+  for Mirai, OS Scan, SSL Renegotiation, and SYN DoS. The MLflow records are in
+  `results/mlflow/raw_no_jitter_*.db`.
+- Runs 22 to 24 use `FEATURE_MODE = "raw"`, `DROP_JITTER = True`, and `DROP_SLOW = True`
+  (80 features). They started at about 17:47. The gate (run 22) passes for 6 of 9
+  recordings. The MLflow records are in `results/mlflow/raw_no_slow_*.db`.
 - Run 14 is the test of other settings. Its rows for the division 70/15/15 agree with run 10.
 - The four runs of 2026-11-25 ran at the same time. One status check at 21:03 found all of
   them complete, so the exact completion time of each one was not recorded.
@@ -102,7 +124,7 @@ example Mirai 42 packets and OS Scan 30 packets, rule "mean of 100", target rate
   output of the Kaggle notebooks, folders `baseline/scores`, `supervised/scores`, and
   `confound/scores`. The figure and `auc_by_attack.csv` come from these files.
 - **MLflow records.** Each Kaggle run has a file `mlflow.db` in its output. The records of
-  runs 11 to 15 are in `results/mlflow/` (five `.db` files, with no run files). The record of
+  runs 11 to 24 are in `results/mlflow/` (14 `.db` files, with no run files). The record of
   run 10 is in this repository, in `results/mlflow/baseline/`: the database, the model file
   of each run (`mlruns/`), and a CSV summary. The service can load its models from it. The
   files in `models/pca_baseline/` are copies of the model files of this record.
@@ -119,7 +141,29 @@ was reported in the project conversation and is not saved as a file, except wher
 | `smooth_test.py` | First test of the moving mean (see Corrections, item 2) | none |
 | `confound_report.py` | Comparison of the standard trees with the two corrections | `supervised_drop_clock.csv`, `supervised_time_matched.csv`, `clock_auc.csv` |
 | `auc_all.py` | ROC-AUC and PR-AUC for each attack and model | `auc_by_attack.csv` |
+| `jitter_clock.py` | Cause of the clock that stays after notebook 06: the jitter features f76 to f79 (report section 4.3) | none |
+| `feature_sets.py` | The baseline without the clock features: all, no jitter, no drift, log jitter (report section 4.7) | `feature_sets.csv`, `feature_sets_features.csv` |
+| `sequential_rules.py` | CUSUM, adaptive, and adaptive CUSUM rules on the baseline scores (report section 4.6) | `sequential_rules.csv` |
 | `../plot_alert_rate_near_onset.py` | The figure | `reports/figures/alert_rate_near_attack_start.png` |
+
+## Test of sequential alert rules
+
+`scripts/analysis/sequential_rules.py` ran on 2026-12-01 in a cloud session, not on Kaggle,
+with the command `python scripts/analysis/sequential_rules.py <parquet_root> results/sequential_rules.csv --grid`.
+
+- **Input:** the Parquet output of notebook 01 (run 1), downloaded from the Kaggle notebook
+  output (nine feature files, 6.4 GB), and the models in `models/pca_baseline/` (run 9).
+- **Check:** the script scores all packets from the training end again with NumPy. For each
+  recording, the plain thresholds agree with the thresholds of run 9 (largest relative
+  difference 4.5e-13). The 108 rows of the old rules in the output are equal to
+  `baseline_pca.csv` (delays and false alarm events).
+- **Run time:** 11 to 40 s for each recording, about 4 minutes in total.
+- The main settings (CUSUM reference 2; adaptive window 20,000, gap 5,000) were selected
+  before the run. `--grid` adds six other settings as a sensitivity test.
+- A first version of the CUSUM standardized the log score with the median and the median
+  absolute deviation. With the heavy tail of the scores, the CUSUM grew during normal traffic
+  (98% of the benign test packets of Mirai had an alert). It was replaced by the surprise
+  -log(p) before the run of all recordings. Only Mirai was used to find this fault.
 
 ## Corrections
 

@@ -136,3 +136,23 @@ def test_clock_confound_and_its_two_corrections(spark, clock_root):
     assert confounded > 15  # the model gives alerts on late benign packets
     assert _alert_rate_before_attack(spark, clock_root, "drop_clock") < confounded / 3
     assert _alert_rate_before_attack(spark, clock_root, "time_matched") < confounded / 3
+
+
+def test_attack_span_limits_the_time_of_training_packets(spark, parquet_root):
+    summary = load_summary(parquet_root)
+    span = 300
+    sample = supervised.build_training_sample(
+        spark, parquet_root, summary, n_per_class=10_000, benign_period="attack", min_benign=0, attack_span=span,
+    ).toPandas()
+    malicious = sample[sample["label"] == 1]
+    assert malicious["idx"].between(ONSET, ONSET + span - 1).all()
+    assert len(malicious) == span * len(NAMES)
+    # In these captures each packet after the start is malicious, so no benign packet is in the range.
+    assert (sample["label"] == 1).all()
+
+
+def test_clock_gate_uses_both_directions():
+    table = pd.DataFrame({"attack": ["a", "b", "c"], "clock_roc_auc": [0.95, 0.52, 0.12]})
+    gated = supervised.clock_gate(table, limit=0.65)
+    assert gated["clock_strength"].round(2).tolist() == [0.95, 0.52, 0.88]
+    assert gated["clock_free"].tolist() == [False, True, False]

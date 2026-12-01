@@ -1,0 +1,409 @@
+/usr/local/lib/python3.13/dist-packages/nbformat/validator.py:434: MissingIDFieldWarning: Cell is missing an id field, this will become a hard error in future nbformat versions. You may want to use `normalize()` on your notebooks before validations (available since nbformat 5.1.4). Previous versions of nbformat are fixing this issue transparently, and will stop doing so in the future.
+  _validate(nbdict, ref, version, version_minor, relax_add_props)
+0.00s - Debugger warning: It seems that frozen modules are being used, which may
+0.00s - make the debugger miss breakpoints. Please pass -Xfrozen_modules=off
+0.00s - to python to disable frozen modules.
+0.00s - Note: Debugging will proceed. Set PYDEVD_DISABLE_FILE_VALIDATION=1 to disable this validation.
+0.00s - Debugger warning: It seems that frozen modules are being used, which may
+0.00s - make the debugger miss breakpoints. Please pass -Xfrozen_modules=off
+0.00s - to python to disable frozen modules.
+0.00s - Note: Debugging will proceed. Set PYDEVD_DISABLE_FILE_VALIDATION=1 to disable this validation.
+Code version: 978fea6 Notebook 06 and the feature set test: option to remove the slowest statistics
+Parquet data: /kaggle/input/notebooks/<kaggle-user>/notebookabc04dfe5a/kitsune_parquet
+Raw features: no relative copy.
+CPU times: user 2.21 ms, sys: 77 µs, total: 2.29 ms
+Wall time: 57.7 ms
+2026/12/01 17:48:14 INFO mlflow.store.db.utils: Creating initial MLflow database tables...
+
+2026/12/01 17:48:14 INFO mlflow.store.db.utils: Creating initial MLflow database tables...
+2026/12/01 17:48:14 INFO mlflow.store.db.utils: Updating database tables
+
+2026/12/01 17:48:14 INFO mlflow.store.db.utils: Updating database tables
+2026/12/01 17:48:17 INFO mlflow.tracking.fluent: Experiment with name 'relative_features' does not exist. Creating a new experiment.
+
+2026/12/01 17:48:17 INFO mlflow.tracking.fluent: Experiment with name 'relative_features' does not exist. Creating a new experiment.
+WARNING: Using incubator modules: jdk.incubator.vector
+WARNING: Using incubator modules: jdk.incubator.vector
+
+WARNING: Using incubator modules: jdk.incubator.vector
+Using Spark's default log4j profile: org/apache/spark/log4j2-defaults.properties
+Setting default log level to "WARN".
+To adjust logging level use sc.setLogLevel(newLevel). For SparkR, use setLogLevel(newLevel).
+Using Spark's default log4j profile: org/apache/spark/log4j2-defaults.properties
+Setting default log level to "WARN".
+To adjust logging level use sc.setLogLevel(newLevel). For SparkR, use setLogLevel(newLevel).
+
+Using Spark's default log4j profile: org/apache/spark/log4j2-defaults.properties
+Setting default log level to "WARN".
+To adjust logging level use sc.setLogLevel(newLevel). For SparkR, use setLogLevel(newLevel).
+26/12/01 17:48:22 WARN NativeCodeLoader: Unable to load native-hadoop library for your platform... using builtin-java classes where applicable
+26/12/01 17:48:22 WARN NativeCodeLoader: Unable to load native-hadoop library for your platform... using builtin-java classes where applicable
+
+26/12/01 17:48:22 WARN NativeCodeLoader: Unable to load native-hadoop library for your platform... using builtin-java classes where applicable
+Variant: clock | feature set: raw_no_jitter_no_slow | features: 80
+26/12/01 17:48:41 WARN SparkStringUtils: Truncated the string representation of a plan since it was too large. This behavior can be adjusted by setting 'spark.sql.debug.maxToStringFields'.
+26/12/01 17:48:41 WARN SparkStringUtils: Truncated the string representation of a plan since it was too large. This behavior can be adjusted by setting 'spark.sql.debug.maxToStringFields'.
+
+26/12/01 17:48:41 WARN SparkStringUtils: Truncated the string representation of a plan since it was too large. This behavior can be adjusted by setting 'spark.sql.debug.maxToStringFields'.
+arp_mitm: clock ROC-AUC 0.599 (294 s)
+active_wiretap: clock ROC-AUC 0.677 (104 s)
+fuzzing: clock ROC-AUC 0.660 (94 s)
+mirai_botnet: clock ROC-AUC 0.509 (94 s)
+os_scan: clock ROC-AUC 0.536 (89 s)
+ssdp_flood: clock ROC-AUC 0.645 (89 s)
+ssl_renegotiation: clock ROC-AUC 0.664 (88 s)
+syn_dos: clock ROC-AUC 0.518 (88 s)
+video_injection: clock ROC-AUC 0.468 (87 s)
+### CLOCK_AUC
+attack,clock_roc_auc,clock_strength,clock_free
+arp_mitm,0.59907466545,0.59907466545,True
+active_wiretap,0.67683875355,0.67683875355,False
+fuzzing,0.6595290740499999,0.6595290740499999,False
+mirai_botnet,0.5093521039793906,0.5093521039793906,True
+os_scan,0.5358588604500001,0.5358588604500001,True
+ssdp_flood,0.6449098877,0.6449098877,True
+ssl_renegotiation,0.66369471135,0.66369471135,False
+syn_dos,0.5181481804,0.5181481804,True
+video_injection,0.46838599975,0.53161400025,True
+
+### CLOCK_COMPARE
+attack,clock_roc_auc_raw,clock_strength_raw,clock_free_raw,clock_roc_auc_new,clock_strength_new,clock_free_new
+arp_mitm,0.996,0.996,False,0.599,0.599,True
+active_wiretap,0.982,0.982,False,0.677,0.677,False
+fuzzing,0.906,0.906,False,0.66,0.66,False
+mirai_botnet,0.599,0.599,True,0.509,0.509,True
+os_scan,0.902,0.902,False,0.536,0.536,True
+ssdp_flood,0.857,0.857,False,0.645,0.645,True
+ssl_renegotiation,0.123,0.877,False,0.664,0.664,False
+syn_dos,0.991,0.991,False,0.518,0.518,True
+video_injection,0.783,0.783,False,0.468,0.532,True
+
+### GATE 6 of 9 recordings have no clock (strength < 0.65).
+26/12/01 18:08:32 WARN DAGScheduler: Broadcasting large task binary with size 1000.0 KiB
+26/12/01 18:08:32 WARN DAGScheduler: Broadcasting large task binary with size 1000.0 KiB
+
+26/12/01 18:08:32 WARN DAGScheduler: Broadcasting large task binary with size 1000.0 KiB
+26/12/01 18:08:32 WARN DAGScheduler: Broadcasting large task binary with size 1002.7 KiB
+26/12/01 18:08:32 WARN DAGScheduler: Broadcasting large task binary with size 1002.7 KiB
+
+26/12/01 18:08:32 WARN DAGScheduler: Broadcasting large task binary with size 1002.7 KiB
+26/12/01 18:08:34 WARN DAGScheduler: Broadcasting large task binary with size 1003.2 KiB
+26/12/01 18:08:34 WARN DAGScheduler: Broadcasting large task binary with size 1003.2 KiB
+
+26/12/01 18:08:34 WARN DAGScheduler: Broadcasting large task binary with size 1003.2 KiB
+26/12/01 18:08:34 WARN DAGScheduler: Broadcasting large task binary with size 1004.2 KiB
+26/12/01 18:08:34 WARN DAGScheduler: Broadcasting large task binary with size 1004.2 KiB
+
+26/12/01 18:08:34 WARN DAGScheduler: Broadcasting large task binary with size 1004.2 KiB
+26/12/01 18:08:35 WARN DAGScheduler: Broadcasting large task binary with size 1005.0 KiB
+26/12/01 18:08:35 WARN DAGScheduler: Broadcasting large task binary with size 1005.0 KiB
+
+26/12/01 18:08:35 WARN DAGScheduler: Broadcasting large task binary with size 1005.0 KiB
+26/12/01 18:08:36 WARN DAGScheduler: Broadcasting large task binary with size 1007.4 KiB
+26/12/01 18:08:36 WARN DAGScheduler: Broadcasting large task binary with size 1007.4 KiB
+
+26/12/01 18:08:36 WARN DAGScheduler: Broadcasting large task binary with size 1007.4 KiB
+26/12/01 18:08:36 WARN DAGScheduler: Broadcasting large task binary with size 1010.1 KiB
+26/12/01 18:08:36 WARN DAGScheduler: Broadcasting large task binary with size 1010.1 KiB
+
+26/12/01 18:08:36 WARN DAGScheduler: Broadcasting large task binary with size 1010.1 KiB
+26/12/01 18:08:38 WARN DAGScheduler: Broadcasting large task binary with size 1010.5 KiB
+26/12/01 18:08:38 WARN DAGScheduler: Broadcasting large task binary with size 1010.5 KiB
+
+26/12/01 18:08:38 WARN DAGScheduler: Broadcasting large task binary with size 1010.5 KiB
+26/12/01 18:08:38 WARN DAGScheduler: Broadcasting large task binary with size 1011.6 KiB
+26/12/01 18:08:38 WARN DAGScheduler: Broadcasting large task binary with size 1011.6 KiB
+
+26/12/01 18:08:38 WARN DAGScheduler: Broadcasting large task binary with size 1011.6 KiB
+26/12/01 18:08:39 WARN DAGScheduler: Broadcasting large task binary with size 1012.3 KiB
+26/12/01 18:08:39 WARN DAGScheduler: Broadcasting large task binary with size 1012.3 KiB
+
+26/12/01 18:08:39 WARN DAGScheduler: Broadcasting large task binary with size 1012.3 KiB
+26/12/01 18:08:40 WARN DAGScheduler: Broadcasting large task binary with size 1014.7 KiB
+26/12/01 18:08:40 WARN DAGScheduler: Broadcasting large task binary with size 1014.7 KiB
+
+26/12/01 18:08:40 WARN DAGScheduler: Broadcasting large task binary with size 1014.7 KiB
+26/12/01 18:08:40 WARN DAGScheduler: Broadcasting large task binary with size 1017.4 KiB
+26/12/01 18:08:40 WARN DAGScheduler: Broadcasting large task binary with size 1017.4 KiB
+
+26/12/01 18:08:40 WARN DAGScheduler: Broadcasting large task binary with size 1017.4 KiB
+26/12/01 18:08:42 WARN DAGScheduler: Broadcasting large task binary with size 1017.9 KiB
+26/12/01 18:08:42 WARN DAGScheduler: Broadcasting large task binary with size 1017.9 KiB
+
+26/12/01 18:08:42 WARN DAGScheduler: Broadcasting large task binary with size 1017.9 KiB
+26/12/01 18:08:43 WARN DAGScheduler: Broadcasting large task binary with size 1018.9 KiB
+26/12/01 18:08:43 WARN DAGScheduler: Broadcasting large task binary with size 1018.9 KiB
+
+26/12/01 18:08:43 WARN DAGScheduler: Broadcasting large task binary with size 1018.9 KiB
+26/12/01 18:08:43 WARN DAGScheduler: Broadcasting large task binary with size 1019.7 KiB
+26/12/01 18:08:43 WARN DAGScheduler: Broadcasting large task binary with size 1019.7 KiB
+
+26/12/01 18:08:43 WARN DAGScheduler: Broadcasting large task binary with size 1019.7 KiB
+26/12/01 18:08:44 WARN DAGScheduler: Broadcasting large task binary with size 1022.0 KiB
+26/12/01 18:08:44 WARN DAGScheduler: Broadcasting large task binary with size 1022.0 KiB
+
+26/12/01 18:08:44 WARN DAGScheduler: Broadcasting large task binary with size 1022.0 KiB
+26/12/01 18:08:45 WARN DAGScheduler: Broadcasting large task binary with size 1024.7 KiB
+26/12/01 18:08:45 WARN DAGScheduler: Broadcasting large task binary with size 1024.7 KiB
+
+26/12/01 18:08:45 WARN DAGScheduler: Broadcasting large task binary with size 1024.7 KiB
+26/12/01 18:08:46 WARN DAGScheduler: Broadcasting large task binary with size 1025.2 KiB
+26/12/01 18:08:46 WARN DAGScheduler: Broadcasting large task binary with size 1025.2 KiB
+
+26/12/01 18:08:46 WARN DAGScheduler: Broadcasting large task binary with size 1025.2 KiB
+26/12/01 18:08:47 WARN DAGScheduler: Broadcasting large task binary with size 1026.2 KiB
+26/12/01 18:08:47 WARN DAGScheduler: Broadcasting large task binary with size 1026.2 KiB
+
+26/12/01 18:08:47 WARN DAGScheduler: Broadcasting large task binary with size 1026.2 KiB
+26/12/01 18:08:47 WARN DAGScheduler: Broadcasting large task binary with size 1027.0 KiB
+26/12/01 18:08:47 WARN DAGScheduler: Broadcasting large task binary with size 1027.0 KiB
+
+26/12/01 18:08:47 WARN DAGScheduler: Broadcasting large task binary with size 1027.0 KiB
+26/12/01 18:08:48 WARN DAGScheduler: Broadcasting large task binary with size 1029.4 KiB
+26/12/01 18:08:48 WARN DAGScheduler: Broadcasting large task binary with size 1029.4 KiB
+
+26/12/01 18:08:48 WARN DAGScheduler: Broadcasting large task binary with size 1029.4 KiB
+26/12/01 18:08:49 WARN DAGScheduler: Broadcasting large task binary with size 1032.1 KiB
+26/12/01 18:08:49 WARN DAGScheduler: Broadcasting large task binary with size 1032.1 KiB
+
+26/12/01 18:08:49 WARN DAGScheduler: Broadcasting large task binary with size 1032.1 KiB
+26/12/01 18:08:50 WARN DAGScheduler: Broadcasting large task binary with size 1032.5 KiB
+26/12/01 18:08:50 WARN DAGScheduler: Broadcasting large task binary with size 1032.5 KiB
+
+26/12/01 18:08:50 WARN DAGScheduler: Broadcasting large task binary with size 1032.5 KiB
+26/12/01 18:08:51 WARN DAGScheduler: Broadcasting large task binary with size 1033.5 KiB
+26/12/01 18:08:51 WARN DAGScheduler: Broadcasting large task binary with size 1033.5 KiB
+
+26/12/01 18:08:51 WARN DAGScheduler: Broadcasting large task binary with size 1033.5 KiB
+26/12/01 18:08:51 WARN DAGScheduler: Broadcasting large task binary with size 1034.3 KiB
+26/12/01 18:08:51 WARN DAGScheduler: Broadcasting large task binary with size 1034.3 KiB
+
+26/12/01 18:08:51 WARN DAGScheduler: Broadcasting large task binary with size 1034.3 KiB
+26/12/01 18:08:52 WARN DAGScheduler: Broadcasting large task binary with size 1036.7 KiB
+26/12/01 18:08:52 WARN DAGScheduler: Broadcasting large task binary with size 1036.7 KiB
+
+26/12/01 18:08:52 WARN DAGScheduler: Broadcasting large task binary with size 1036.7 KiB
+26/12/01 18:08:53 WARN DAGScheduler: Broadcasting large task binary with size 1039.4 KiB
+26/12/01 18:08:53 WARN DAGScheduler: Broadcasting large task binary with size 1039.4 KiB
+
+26/12/01 18:08:53 WARN DAGScheduler: Broadcasting large task binary with size 1039.4 KiB
+26/12/01 18:08:54 WARN DAGScheduler: Broadcasting large task binary with size 1039.9 KiB
+26/12/01 18:08:54 WARN DAGScheduler: Broadcasting large task binary with size 1039.9 KiB
+
+26/12/01 18:08:54 WARN DAGScheduler: Broadcasting large task binary with size 1039.9 KiB
+26/12/01 18:08:55 WARN DAGScheduler: Broadcasting large task binary with size 1040.9 KiB
+26/12/01 18:08:55 WARN DAGScheduler: Broadcasting large task binary with size 1040.9 KiB
+
+26/12/01 18:08:55 WARN DAGScheduler: Broadcasting large task binary with size 1040.9 KiB
+26/12/01 18:08:55 WARN DAGScheduler: Broadcasting large task binary with size 1041.7 KiB
+26/12/01 18:08:55 WARN DAGScheduler: Broadcasting large task binary with size 1041.7 KiB
+
+26/12/01 18:08:55 WARN DAGScheduler: Broadcasting large task binary with size 1041.7 KiB
+26/12/01 18:08:56 WARN DAGScheduler: Broadcasting large task binary with size 1044.0 KiB
+26/12/01 18:08:56 WARN DAGScheduler: Broadcasting large task binary with size 1044.0 KiB
+
+26/12/01 18:08:56 WARN DAGScheduler: Broadcasting large task binary with size 1044.0 KiB
+26/12/01 18:08:57 WARN DAGScheduler: Broadcasting large task binary with size 1046.7 KiB
+26/12/01 18:08:57 WARN DAGScheduler: Broadcasting large task binary with size 1046.7 KiB
+
+26/12/01 18:08:57 WARN DAGScheduler: Broadcasting large task binary with size 1046.7 KiB
+26/12/01 18:08:58 WARN DAGScheduler: Broadcasting large task binary with size 1047.2 KiB
+26/12/01 18:08:58 WARN DAGScheduler: Broadcasting large task binary with size 1047.2 KiB
+
+26/12/01 18:08:58 WARN DAGScheduler: Broadcasting large task binary with size 1047.2 KiB
+26/12/01 18:08:59 WARN DAGScheduler: Broadcasting large task binary with size 1048.2 KiB
+26/12/01 18:08:59 WARN DAGScheduler: Broadcasting large task binary with size 1048.2 KiB
+
+26/12/01 18:08:59 WARN DAGScheduler: Broadcasting large task binary with size 1048.2 KiB
+26/12/01 18:09:00 WARN DAGScheduler: Broadcasting large task binary with size 1049.0 KiB
+26/12/01 18:09:00 WARN DAGScheduler: Broadcasting large task binary with size 1049.0 KiB
+
+26/12/01 18:09:00 WARN DAGScheduler: Broadcasting large task binary with size 1049.0 KiB
+26/12/01 18:09:00 WARN DAGScheduler: Broadcasting large task binary with size 1051.3 KiB
+26/12/01 18:09:00 WARN DAGScheduler: Broadcasting large task binary with size 1051.3 KiB
+
+26/12/01 18:09:00 WARN DAGScheduler: Broadcasting large task binary with size 1051.3 KiB
+26/12/01 18:09:01 WARN DAGScheduler: Broadcasting large task binary with size 1054.0 KiB
+26/12/01 18:09:01 WARN DAGScheduler: Broadcasting large task binary with size 1054.0 KiB
+
+26/12/01 18:09:01 WARN DAGScheduler: Broadcasting large task binary with size 1054.0 KiB
+26/12/01 18:09:02 WARN DAGScheduler: Broadcasting large task binary with size 1054.5 KiB
+26/12/01 18:09:02 WARN DAGScheduler: Broadcasting large task binary with size 1054.5 KiB
+
+26/12/01 18:09:02 WARN DAGScheduler: Broadcasting large task binary with size 1054.5 KiB
+26/12/01 18:09:03 WARN DAGScheduler: Broadcasting large task binary with size 1055.5 KiB
+26/12/01 18:09:03 WARN DAGScheduler: Broadcasting large task binary with size 1055.5 KiB
+
+26/12/01 18:09:03 WARN DAGScheduler: Broadcasting large task binary with size 1055.5 KiB
+26/12/01 18:09:04 WARN DAGScheduler: Broadcasting large task binary with size 1056.3 KiB
+26/12/01 18:09:04 WARN DAGScheduler: Broadcasting large task binary with size 1056.3 KiB
+
+26/12/01 18:09:04 WARN DAGScheduler: Broadcasting large task binary with size 1056.3 KiB
+26/12/01 18:09:04 WARN DAGScheduler: Broadcasting large task binary with size 1058.7 KiB
+26/12/01 18:09:04 WARN DAGScheduler: Broadcasting large task binary with size 1058.7 KiB
+
+26/12/01 18:09:04 WARN DAGScheduler: Broadcasting large task binary with size 1058.7 KiB
+26/12/01 18:09:05 WARN DAGScheduler: Broadcasting large task binary with size 1061.4 KiB
+26/12/01 18:09:05 WARN DAGScheduler: Broadcasting large task binary with size 1061.4 KiB
+
+26/12/01 18:09:05 WARN DAGScheduler: Broadcasting large task binary with size 1061.4 KiB
+26/12/01 18:09:06 WARN DAGScheduler: Broadcasting large task binary with size 1061.9 KiB
+26/12/01 18:09:06 WARN DAGScheduler: Broadcasting large task binary with size 1061.9 KiB
+
+26/12/01 18:09:06 WARN DAGScheduler: Broadcasting large task binary with size 1061.9 KiB
+26/12/01 18:09:07 WARN DAGScheduler: Broadcasting large task binary with size 1062.9 KiB
+26/12/01 18:09:07 WARN DAGScheduler: Broadcasting large task binary with size 1062.9 KiB
+
+26/12/01 18:09:07 WARN DAGScheduler: Broadcasting large task binary with size 1062.9 KiB
+26/12/01 18:09:08 WARN DAGScheduler: Broadcasting large task binary with size 1063.7 KiB
+26/12/01 18:09:08 WARN DAGScheduler: Broadcasting large task binary with size 1063.7 KiB
+
+26/12/01 18:09:08 WARN DAGScheduler: Broadcasting large task binary with size 1063.7 KiB
+26/12/01 18:09:08 WARN DAGScheduler: Broadcasting large task binary with size 1066.0 KiB
+26/12/01 18:09:08 WARN DAGScheduler: Broadcasting large task binary with size 1066.0 KiB
+
+26/12/01 18:09:08 WARN DAGScheduler: Broadcasting large task binary with size 1066.0 KiB
+26/12/01 18:09:09 WARN DAGScheduler: Broadcasting large task binary with size 1068.7 KiB
+26/12/01 18:09:09 WARN DAGScheduler: Broadcasting large task binary with size 1068.7 KiB
+
+26/12/01 18:09:09 WARN DAGScheduler: Broadcasting large task binary with size 1068.7 KiB
+26/12/01 18:09:11 WARN DAGScheduler: Broadcasting large task binary with size 1069.2 KiB
+26/12/01 18:09:11 WARN DAGScheduler: Broadcasting large task binary with size 1069.2 KiB
+
+26/12/01 18:09:11 WARN DAGScheduler: Broadcasting large task binary with size 1069.2 KiB
+26/12/01 18:09:12 WARN DAGScheduler: Broadcasting large task binary with size 1070.2 KiB
+26/12/01 18:09:12 WARN DAGScheduler: Broadcasting large task binary with size 1070.2 KiB
+
+26/12/01 18:09:12 WARN DAGScheduler: Broadcasting large task binary with size 1070.2 KiB
+26/12/01 18:09:12 WARN DAGScheduler: Broadcasting large task binary with size 1071.0 KiB
+26/12/01 18:09:12 WARN DAGScheduler: Broadcasting large task binary with size 1071.0 KiB
+
+26/12/01 18:09:12 WARN DAGScheduler: Broadcasting large task binary with size 1071.0 KiB
+26/12/01 18:09:13 WARN DAGScheduler: Broadcasting large task binary with size 1073.3 KiB
+26/12/01 18:09:13 WARN DAGScheduler: Broadcasting large task binary with size 1073.3 KiB
+
+26/12/01 18:09:13 WARN DAGScheduler: Broadcasting large task binary with size 1073.3 KiB
+26/12/01 18:09:14 WARN DAGScheduler: Broadcasting large task binary with size 1076.0 KiB
+26/12/01 18:09:14 WARN DAGScheduler: Broadcasting large task binary with size 1076.0 KiB
+
+26/12/01 18:09:14 WARN DAGScheduler: Broadcasting large task binary with size 1076.0 KiB
+26/12/01 18:09:15 WARN DAGScheduler: Broadcasting large task binary with size 1076.5 KiB
+26/12/01 18:09:15 WARN DAGScheduler: Broadcasting large task binary with size 1076.5 KiB
+
+26/12/01 18:09:15 WARN DAGScheduler: Broadcasting large task binary with size 1076.5 KiB
+26/12/01 18:09:16 WARN DAGScheduler: Broadcasting large task binary with size 1077.5 KiB
+26/12/01 18:09:16 WARN DAGScheduler: Broadcasting large task binary with size 1077.5 KiB
+
+26/12/01 18:09:16 WARN DAGScheduler: Broadcasting large task binary with size 1077.5 KiB
+26/12/01 18:09:16 WARN DAGScheduler: Broadcasting large task binary with size 1078.3 KiB
+26/12/01 18:09:16 WARN DAGScheduler: Broadcasting large task binary with size 1078.3 KiB
+
+26/12/01 18:09:16 WARN DAGScheduler: Broadcasting large task binary with size 1078.3 KiB
+26/12/01 18:09:17 WARN DAGScheduler: Broadcasting large task binary with size 1080.7 KiB
+26/12/01 18:09:17 WARN DAGScheduler: Broadcasting large task binary with size 1080.7 KiB
+
+26/12/01 18:09:17 WARN DAGScheduler: Broadcasting large task binary with size 1080.7 KiB
+26/12/01 18:09:18 WARN DAGScheduler: Broadcasting large task binary with size 1083.4 KiB
+26/12/01 18:09:18 WARN DAGScheduler: Broadcasting large task binary with size 1083.4 KiB
+
+26/12/01 18:09:18 WARN DAGScheduler: Broadcasting large task binary with size 1083.4 KiB
+26/12/01 18:09:19 WARN DAGScheduler: Broadcasting large task binary with size 1083.8 KiB
+26/12/01 18:09:19 WARN DAGScheduler: Broadcasting large task binary with size 1083.8 KiB
+
+26/12/01 18:09:19 WARN DAGScheduler: Broadcasting large task binary with size 1083.8 KiB
+26/12/01 18:09:20 WARN DAGScheduler: Broadcasting large task binary with size 1084.9 KiB
+26/12/01 18:09:20 WARN DAGScheduler: Broadcasting large task binary with size 1084.9 KiB
+
+26/12/01 18:09:20 WARN DAGScheduler: Broadcasting large task binary with size 1084.9 KiB
+26/12/01 18:09:21 WARN DAGScheduler: Broadcasting large task binary with size 1085.6 KiB
+26/12/01 18:09:21 WARN DAGScheduler: Broadcasting large task binary with size 1085.6 KiB
+
+26/12/01 18:09:21 WARN DAGScheduler: Broadcasting large task binary with size 1085.6 KiB
+26/12/01 18:09:21 WARN DAGScheduler: Broadcasting large task binary with size 1088.0 KiB
+26/12/01 18:09:21 WARN DAGScheduler: Broadcasting large task binary with size 1088.0 KiB
+
+26/12/01 18:09:21 WARN DAGScheduler: Broadcasting large task binary with size 1088.0 KiB
+26/12/01 18:09:22 WARN DAGScheduler: Broadcasting large task binary with size 1090.7 KiB
+26/12/01 18:09:22 WARN DAGScheduler: Broadcasting large task binary with size 1090.7 KiB
+
+26/12/01 18:09:22 WARN DAGScheduler: Broadcasting large task binary with size 1090.7 KiB
+26/12/01 18:09:23 WARN DAGScheduler: Broadcasting large task binary with size 1091.2 KiB
+26/12/01 18:09:23 WARN DAGScheduler: Broadcasting large task binary with size 1091.2 KiB
+
+26/12/01 18:09:23 WARN DAGScheduler: Broadcasting large task binary with size 1091.2 KiB
+26/12/01 18:09:24 WARN DAGScheduler: Broadcasting large task binary with size 1092.2 KiB
+26/12/01 18:09:24 WARN DAGScheduler: Broadcasting large task binary with size 1092.2 KiB
+
+26/12/01 18:09:24 WARN DAGScheduler: Broadcasting large task binary with size 1092.2 KiB
+26/12/01 18:09:25 WARN DAGScheduler: Broadcasting large task binary with size 1093.0 KiB
+26/12/01 18:09:25 WARN DAGScheduler: Broadcasting large task binary with size 1093.0 KiB
+
+26/12/01 18:09:25 WARN DAGScheduler: Broadcasting large task binary with size 1093.0 KiB
+26/12/01 18:09:25 WARN DAGScheduler: Broadcasting large task binary with size 1095.3 KiB
+26/12/01 18:09:25 WARN DAGScheduler: Broadcasting large task binary with size 1095.3 KiB
+
+26/12/01 18:09:25 WARN DAGScheduler: Broadcasting large task binary with size 1095.3 KiB
+### CLOCK_IMPORTANCE
+,importance
+f11,0.1349
+f54,0.1324
+f55,0.1164
+f56,0.0999
+f9,0.0773
+f101,0.0498
+f106,0.0456
+f57,0.0387
+f53,0.0343
+f44,0.0343
+f105,0.0335
+f52,0.0243
+f51,0.0241
+f104,0.0216
+f10,0.0211
+
+CPU times: user 12.8 s, sys: 2.08 s, total: 14.9 s
+Wall time: 20min 54s
+CPU times: user 8 µs, sys: 0 ns, total: 8 µs
+Wall time: 13.4 µs
+26/12/01 18:09:27 WARN JavaUtils: Attempt to delete using native Unix OS command failed for path = /tmp/blockmgr-cef7509a-e7a3-47aa-b23b-102ede897f9c. Falling back to Java IO way
+java.io.IOException: Failed to delete: /tmp/blockmgr-cef7509a-e7a3-47aa-b23b-102ede897f9c
+	at org.apache.spark.network.util.JavaUtils.deleteRecursivelyUsingUnixNative(JavaUtils.java:199)
+	at org.apache.spark.network.util.JavaUtils.deleteRecursively(JavaUtils.java:116)
+	at org.apache.spark.network.util.JavaUtils.deleteRecursively(JavaUtils.java:94)
+	at org.apache.spark.util.SparkFileUtils.deleteRecursively(SparkFileUtils.scala:121)
+	at org.apache.spark.util.SparkFileUtils.deleteRecursively$(SparkFileUtils.scala:120)
+	at org.apache.spark.util.Utils$.deleteRecursively(Utils.scala:1048)
+	at org.apache.spark.storage.DiskBlockManager.$anonfun$doStop$1(DiskBlockManager.scala:372)
+	at org.apache.spark.storage.DiskBlockManager.$anonfun$doStop$1$adapted(DiskBlockManager.scala:368)
+	at scala.collection.ArrayOps$.foreach$extension(ArrayOps.scala:1324)
+	at org.apache.spark.storage.DiskBlockManager.doStop(DiskBlockManager.scala:368)
+	at org.apache.spark.storage.DiskBlockManager.stop(DiskBlockManager.scala:363)
+	at org.apache.spark.storage.BlockManager.stop(BlockManager.scala:2166)
+	at org.apache.spark.SparkEnv.stop(SparkEnv.scala:118)
+	at org.apache.spark.SparkContext.$anonfun$stop$25(SparkContext.scala:2395)
+	at org.apache.spark.util.Utils$.tryLogNonFatalError(Utils.scala:1300)
+	at org.apache.spark.SparkContext.stop(SparkContext.scala:2395)
+	at org.apache.spark.SparkContext.stop(SparkContext.scala:2297)
+	at org.apache.spark.SparkContext.$anonfun$new$36(SparkContext.scala:704)
+	at org.apache.spark.util.SparkShutdownHook.run(ShutdownHookManager.scala:231)
+	at org.apache.spark.util.SparkShutdownHookManager.$anonfun$runAll$2(ShutdownHookManager.scala:205)
+	at scala.runtime.java8.JFunction0$mcV$sp.apply(JFunction0$mcV$sp.scala:18)
+	at org.apache.spark.util.Utils$.logUncaughtExceptions(Utils.scala:1937)
+	at org.apache.spark.util.SparkShutdownHookManager.$anonfun$runAll$1(ShutdownHookManager.scala:205)
+	at scala.runtime.java8.JFunction0$mcV$sp.apply(JFunction0$mcV$sp.scala:18)
+	at scala.util.Try$.apply(Try.scala:217)
+	at org.apache.spark.util.SparkShutdownHookManager.runAll(ShutdownHookManager.scala:205)
+	at org.apache.spark.util.SparkShutdownHookManager$$anon$2.run(ShutdownHookManager.scala:184)
+	at java.base/java.util.concurrent.Executors$RunnableAdapter.call(Executors.java:572)
+	at java.base/java.util.concurrent.FutureTask.run(FutureTask.java:317)
+	at java.base/java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1144)
+	at java.base/java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:642)
+	at java.base/java.lang.Thread.run(Thread.java:1583)
+/usr/local/lib/python3.13/dist-packages/mistune.py:435: SyntaxWarning: invalid escape sequence '\|'
+  cells[i][c] = re.sub('\\\\\|', '|', cell)
+/usr/local/lib/python3.13/dist-packages/nbconvert/filters/filter_links.py:36: SyntaxWarning: invalid escape sequence '\_'
+  text = re.sub(r'_', '\_', text) # Escape underscores in display text
+[NbConvertApp] Converting notebook __notebook__.ipynb to notebook
+[NbConvertApp] Writing 34236 bytes to __notebook__.ipynb
+[NbConvertApp] Converting notebook __notebook__.ipynb to html
+[NbConvertApp] Writing 344261 bytes to __results__.html
