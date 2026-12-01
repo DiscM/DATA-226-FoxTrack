@@ -88,7 +88,8 @@ def create_app(models_dir: Path | None = None, demo_dir: Path | None = None, res
                mlflow_dir: Path | str | None = None, flow_gbt_dir: Path | str | None = None) -> FastAPI:
     models_dir = Path(models_dir or os.environ.get("FOXTRACK_MODELS_DIR", REPO / "models" / "pca_baseline"))
     mlflow_dir = mlflow_dir or os.environ.get("FOXTRACK_MLFLOW_DIR")
-    flow_gbt_dir = flow_gbt_dir or os.environ.get("FOXTRACK_FLOW_GBT_DIR")
+    # The flow model is optional. Default: the output folder of the README command.
+    flow_gbt_dir = flow_gbt_dir or os.environ.get("FOXTRACK_FLOW_GBT_DIR") or REPO / "data" / "flow-model"
     mlflow_dir = Path(mlflow_dir) if mlflow_dir is not None else None
     flow_gbt_dir = Path(flow_gbt_dir) if flow_gbt_dir is not None else None
     demo_dir = Path(demo_dir or os.environ.get("FOXTRACK_DEMO_DIR", REPO / "demo_data"))
@@ -234,13 +235,12 @@ def create_app(models_dir: Path | None = None, demo_dir: Path | None = None, res
     @app.get("/api/flow-gbt/results")
     def flow_gbt_results():
         """Held-out flow-model metrics written by the flow training command."""
-        if not flow_gbt_dir:
-            raise HTTPException(404, "Set FOXTRACK_FLOW_GBT_DIR to the flow model output directory")
         metadata_path = Path(flow_gbt_dir) / "metadata.json"
         try:
             metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
         except FileNotFoundError as error:
-            raise HTTPException(404, f"No flow GBT metadata at {metadata_path}") from error
+            raise HTTPException(404, f"No trained flow GBT model: {metadata_path} does not exist. "
+                                     "Train one, or set FOXTRACK_FLOW_GBT_DIR to its output folder.") from error
         except (OSError, json.JSONDecodeError) as error:
             raise HTTPException(500, f"Could not read flow GBT metadata at {metadata_path}") from error
 

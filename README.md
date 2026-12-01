@@ -84,9 +84,11 @@ uvicorn foxtrack.api.app:app --app-dir src
 
 Open http://127.0.0.1:8000. Select a recording, then select **Replay**. The dashboard sends
 10,000 recorded packets through the detector and shows the score, the alerts, the detection
-delay, and the false alarm events. The API at `/docs` works with no demo packets. If a
-trained flow model is available, set `FOXTRACK_FLOW_GBT_DIR` as described in
-[Offline flow-based model](#offline-flow-based-model) to add its performance view.
+delay, and the false alarm events. The API at `/docs` works with no demo packets. The
+**Dashboard mode** menu also has a **Flow GBT** view. It shows the test results of the
+offline flow model in `data/flow-model` (or in `FOXTRACK_FLOW_GBT_DIR`), see
+[Offline flow-based model](#offline-flow-based-model). With no trained flow model, the view
+shows how to train one.
 
 Good recordings for a first look:
 
@@ -209,20 +211,20 @@ The trained Spark pipeline, feature schema hash, threshold, metrics, and MLflow 
 written to the output directory. The split assigns all snapshots from a flow to one
 partition, reducing leakage between train, validation, and test.
 
-To display the run's validation and held-out test metrics in the dashboard, point the
-optional mode at the training output directory and start the service:
+The dashboard reads the run's validation and held-out test metrics from `data/flow-model`.
+For another output folder, set `FOXTRACK_FLOW_GBT_DIR` and start the service:
 
 ```powershell
 $env:FOXTRACK_FLOW_GBT_DIR = "data\flow-model"
 uvicorn foxtrack.api.app:app --app-dir src
 ```
 
-The dashboard then offers **PCA baseline** and **Flow GBT** modes. The PCA view remains the
+The dashboard always offers **PCA baseline** and **Flow GBT** modes. The PCA view remains the
 default; the Flow GBT view reads `metadata.json` and reports test ROC-AUC, PR-AUC, precision,
 recall, false-positive rate, threshold, and snapshot counts by split. It does not load or
 serve the Spark model, and its flow-snapshot metrics are not directly comparable to the
-PCA view's packet-level early-detection results. Without `FOXTRACK_FLOW_GBT_DIR`, the
-existing dashboard behavior is unchanged.
+PCA view's packet-level early-detection results. With no trained flow model, the Flow GBT
+view shows the commands to train one.
 
 ### Repository layout
 
