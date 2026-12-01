@@ -627,6 +627,56 @@ The short rules work better on this data because they forget a benign burst afte
 packets. The service and the notebooks do not use the new rules. The code stays in
 `metrics.py`, with tests, for tests on other data.
 
+#### 4.7 Test of feature sets without the clock
+
+The baseline was trained again without the clock features, with
+`scripts/analysis/feature_sets.py` (NumPy, the same training as notebook 02). With all
+115 features, the scores agree with run 9 (largest relative difference 4.6e-10), and all
+108 rows are equal to `baseline_pca.csv`. Feature sets:
+
+- **all:** the 115 features (the main result).
+- **no jitter:** without the jitter features f65 to f79 (100 features).
+- **no drift:** no jitter, and also without the features that drift in the training
+  packets of the recording (0 to 6 more features, mostly f108).
+- **log jitter (post hoc):** all 115 features, with the jitter features as
+  sign(x) log(1 + |x|). This set was selected after the first three results.
+
+Credible delays in packets (false alarm events), target false positive rate 0.0001:
+
+| Attack | 3 of 5: all | 3 of 5: no jitter | 3 of 5: log jitter | Mean of 100: all | Mean of 100: no jitter | Mean of 100: log jitter |
+|---|---|---|---|---|---|---|
+| OS Scan | 31 (0) | 31 (0) | 31 (0) | 30 (0) | 1 (0) | 43 (1) |
+| Mirai | 613 (0) | 611 (0) | 613 (0) | 42 (4) | 44 (3) | 41 (7) |
+| SSDP Flood | 4,057 (0) | 4,058 (1) | 0 (0) | 4,077 (0) | 4,076 (0) | 4,077 (0) |
+| SSL Renegotiation | 4,229 (0) | not credible (0) | 3,207 (0) | 4,035 (2) | not credible (1) | not credible (4) |
+| Active Wiretap | 3,907 (0) | 3,925 (0) | not credible (0) | not credible (53) | not credible (29) | not credible (43) |
+| ARP MitM | not credible (1) | not credible (1) | not credible (0) | not credible (1) | 8,613 (1) | 8,605 (1) |
+| Credible (of 9) | 5 | 4 | 4 | 4 | 4 | 4 |
+
+The set "no drift" gives the same delays as "no jitter" (`results/feature_sets.csv`).
+
+**Removing the clock does not increase the number of detected attacks. It changes which
+attacks are detected.**
+
+- **The jitter features carry a real signal.** In the first 5,000 attack packets, 90% of
+  the reconstruction error of SSL Renegotiation and 92% of OS Scan come from the jitter
+  features (calibration packets: 4% and 11%). A new channel gets the large start value of
+  about 1.5e9, so these features show new channels. Without them, SSL Renegotiation is not
+  detected. OS Scan is still detected, because other features also change.
+- **Without the jitter features, ARP MitM is detected for the first time** (mean of 100,
+  8,613 packets, 1 false alarm event), and OS Scan is detected after 1 packet, not 30.
+- **The log of the jitter features gives the fewest false alarms** (8 of 9 recordings with
+  zero events with 3 of 5) and the earliest delay for SSL Renegotiation (3,207 packets).
+  But it was selected after the results, so it is not a result of the project.
+- Each set detects 5 different attacks with one of the two main rules. Four sets and many
+  rules were compared, so a difference of one attack can be chance.
+
+For the baseline, the clock is less of a problem than for the trees: the baseline sees no
+labels, so it cannot learn "late = attack". The clock in the jitter features is a fault of
+the feature extractor, but the same fault also marks new channels. A correct "new channel"
+feature, calculated from the raw packets, could keep the signal without the clock. The
+dataset has no raw packet times, so this project cannot make it.
+
 ### 5. Limits
 
 - **The labels mark time periods more than single packets.** Three attack starts are round
