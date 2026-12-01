@@ -129,6 +129,28 @@ class FlowGbtModel:
         return 1.0 / (1.0 + np.exp(-2.0 * self.margin(x)))
 
 
+SUSTAINED_WINDOW_S = 60.0   # seconds after an alert in which more alerts are counted
+SUSTAINED_ALERTS = 10       # alerts in that window (the first one included) for "sustained"
+
+
+def alert_onsets(alert_times: np.ndarray, window: float = SUSTAINED_WINDOW_S, count: int = SUSTAINED_ALERTS) -> dict:
+    """First alert, the alerts soon after it, and the first sustained alert.
+
+    The first alert alone can be an isolated false alarm. The first sustained alert is the
+    first alert with at least ``count`` alerts (itself included) in the next ``window`` seconds.
+    """
+    t = np.sort(np.asarray(alert_times, dtype=np.float64))
+    if t.size == 0:
+        return {"first_alert_s": None, "alerts_after_first": 0, "first_sustained_alert_s": None}
+    in_window = np.searchsorted(t, t + window, side="right") - np.arange(t.size)
+    sustained = np.flatnonzero(in_window >= count)
+    return {
+        "first_alert_s": round(float(t[0]), 3),
+        "alerts_after_first": int(in_window[0] - 1),
+        "first_sustained_alert_s": round(float(t[sustained[0]]), 3) if sustained.size else None,
+    }
+
+
 def score_capture(pcap_path: str | Path, model: FlowGbtModel, labels_path: str | Path | None = None,
                   bins: int = 200, top: int = 15) -> dict:
     """Extract the flow snapshots of a capture, score them, and summarize for the dashboard.
@@ -183,7 +205,8 @@ def score_capture(pcap_path: str | Path, model: FlowGbtModel, labels_path: str |
         "threshold": model.threshold,
         "alerts": int(alert.sum()),
         "flows_with_alert": int(df.loc[alert, "flow_id"].nunique()),
-        "first_alert_s": round(float(t[alert].min()), 3) if alert.any() else None,
+        **alert_onsets(t[alert]),
+        "sustained_rule": {"window_s": SUSTAINED_WINDOW_S, "alerts": SUSTAINED_ALERTS},
         "labelled": labelled,
         "timeline": timeline,
         "top_flows": top_flows,
