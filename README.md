@@ -155,7 +155,10 @@ The first alert can be one isolated false alarm. For example, in the OS Scan cap
 first alert is at 0.04 s, but it is the only false alarm; the scan starts at 2,629 s. The
 **first sustained alert** is the first alert with 10 or more alerts in the 60 seconds after
 it. The dashboard shows both, and marks a first alert with fewer than 10 alerts in its
-60 seconds as possibly a false alarm.
+60 seconds as possibly a false alarm. False alarms can also come in bursts: in the Mirai
+capture, the first sustained alert is at 200 s, but the attack starts at 4,459 s. With a
+label file, the dashboard says when the first sustained alert comes before the first
+malicious snapshot.
 
 ### 4. Use the PCA models of the MLflow record
 
