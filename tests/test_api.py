@@ -37,7 +37,8 @@ def client(tmp_path_factory):
         writer.writeheader()
         writer.writerow({"attack": "mirai_botnet", "target_fpr": 0.0001, "alert_rule": "mean of 100", "delay_packets": 42.0, "delay_credible": True})
         writer.writerow({"attack": "mirai_botnet", "target_fpr": 0.001, "alert_rule": "threshold", "delay_packets": "", "delay_credible": False})
-    app = create_app(root / "models", root / "demo", root / "results.csv")
+    app = create_app(root / "models", root / "demo", root / "results.csv",
+                     flow_gbt_dir=root / "no-flow-model", flow_model_path=root / "no-flow-model.json")
     test_client = TestClient(app)
     test_client.features = features
     return test_client
