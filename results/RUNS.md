@@ -64,6 +64,9 @@ dataset `ymirsky/network-attack-dataset-kitsune` (notebook 01) or the output of 
 | 19 | `foxtrack-06-no-jitter-clock` (`VARIANT = "clock"`, raw, no jitter) | 1 | d1185f8 | 2026-12-01, between 06:53 and 06:55 | 25 min 14 s | `06_no_jitter_clock_v1.log` | `clock_auc_raw_no_jitter.csv`, `clock_importance_raw_no_jitter.csv` |
 | 20 | `foxtrack-06-no-jitter-standard` (`VARIANT = "standard"`, raw, no jitter) | 1 | d1185f8 | 2026-12-01, between 07:05 and 07:07 | 37 min 54 s | `06_no_jitter_standard_v1.log` | `supervised_raw_no_jitter_standard.csv` |
 | 21 | `foxtrack-06-no-jitter-time-matched` (`VARIANT = "time_matched"`, raw, no jitter) | 1 | d1185f8 | 2026-12-01, between 06:49 and 06:51 | 21 min 0 s | `06_no_jitter_time_matched_v1.log` | `supervised_raw_no_jitter_time_matched.csv` |
+| 22 | `foxtrack-06-no-slow-clock` (`VARIANT = "clock"`, raw, no jitter, no slow) | 1 | 978fea6 | 2026-12-01, between 18:08 and 18:10 | 20 min 54 s | `06_no_slow_clock_v1.log` | `clock_auc_raw_no_jitter_no_slow.csv`, `clock_importance_raw_no_jitter_no_slow.csv` |
+| 23 | `foxtrack-06-no-slow-standard` (`VARIANT = "standard"`, raw, no jitter, no slow) | 1 | 978fea6 | 2026-12-01, between 18:22 and 18:24 | 33 min 33 s | `06_no_slow_standard_v1.log` | `supervised_raw_no_jitter_no_slow_standard.csv` |
+| 24 | `foxtrack-06-no-slow-time-matched` (`VARIANT = "time_matched"`, raw, no jitter, no slow) | 1 | 978fea6 | 2026-12-01, between 18:12 and 18:14 | 24 min 35 s | `06_no_slow_time_matched_v1.log` | `supervised_raw_no_jitter_no_slow_time_matched.csv` |
 
 Notes:
 
@@ -86,6 +89,9 @@ Notes:
   (100 features, f65 to f79 removed). They started at about 06:26. The gate (run 19) passes
   for Mirai, OS Scan, SSL Renegotiation, and SYN DoS. The MLflow records are in
   `results/mlflow/raw_no_jitter_*.db`.
+- Runs 22 to 24 use `FEATURE_MODE = "raw"`, `DROP_JITTER = True`, and `DROP_SLOW = True`
+  (80 features). They started at about 17:47. The gate (run 22) passes for 6 of 9
+  recordings. The MLflow records are in `results/mlflow/raw_no_slow_*.db`.
 - Run 14 is the test of other settings. Its rows for the division 70/15/15 agree with run 10.
 - The four runs of 2026-11-25 ran at the same time. One status check at 21:03 found all of
   them complete, so the exact completion time of each one was not recorded.
@@ -118,7 +124,7 @@ example Mirai 42 packets and OS Scan 30 packets, rule "mean of 100", target rate
   output of the Kaggle notebooks, folders `baseline/scores`, `supervised/scores`, and
   `confound/scores`. The figure and `auc_by_attack.csv` come from these files.
 - **MLflow records.** Each Kaggle run has a file `mlflow.db` in its output. The records of
-  runs 11 to 21 are in `results/mlflow/` (11 `.db` files, with no run files). The record of
+  runs 11 to 24 are in `results/mlflow/` (14 `.db` files, with no run files). The record of
   run 10 is in this repository, in `results/mlflow/baseline/`: the database, the model file
   of each run (`mlruns/`), and a CSV summary. The service can load its models from it. The
   files in `models/pca_baseline/` are copies of the model files of this record.

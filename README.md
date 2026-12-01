@@ -721,6 +721,46 @@ rate. These statistics also need a long time to settle after the recording start
   a credible delay (31 packets, the same as the baseline). The trees do not detect Mirai.
 - In the five recordings that fail the gate, the tree results can still come from the clock.
 
+#### 4.9 Trees without the jitter and the slowest statistics
+
+Notebook 06 ran again without the jitter features and without the 23 statistics with the
+decay rate 0.01: f12 to f14, f27 to f29, f58 to f64, f77 to f79, and f108 to f114 (80
+features; `DROP_SLOW = True`; runs 22 to 24).
+
+**The clock gate passes for 6 of 9 recordings.** Clock strength
+(`results/clock_auc_raw_no_jitter_no_slow.csv`):
+
+| Attack | All 115 | Without jitter (100) | Without jitter and slow (80) | Gate |
+|---|---|---|---|---|
+| ARP MitM | 0.996 | 0.999 | 0.599 | pass |
+| Mirai | 0.599 | 0.511 | 0.509 | pass |
+| OS Scan | 0.902 | 0.626 | 0.536 | pass |
+| SSDP Flood | 0.857 | 0.677 | 0.645 | pass |
+| SYN DoS | 0.991 | 0.594 | 0.518 | pass |
+| Video Injection | 0.783 | 0.744 | 0.532 | pass |
+| Active Wiretap | 0.982 | 0.974 | 0.677 | fail |
+| SSL Renegotiation | 0.877 | 0.515 | 0.664 | fail |
+| Fuzzing | 0.906 | 0.892 | 0.660 | fail |
+
+- **The clock moves to the next slowest decay rate.** The most important clock features are
+  now f9 to f11, f51 to f57, and f101 to f106: the statistics with the decay rate 0.1. Each
+  removal makes the clock weaker, but the next slowest statistics then carry it. SSL
+  Renegotiation passed the gate with 100 features and fails with 80.
+- **The trees find almost no early detection.** In the six recordings with no clock, the
+  ROC-AUC is 0.936 (OS Scan), 0.918 (SYN DoS), 0.819 (SSDP Flood), 0.694 (ARP MitM), 0.577
+  (Video Injection), and 0.145 (Mirai). At the target rate 0.0001, only OS Scan has a
+  credible delay: 31 packets with 3 of 5, but with 14 or 15 false alarm events (the PCA
+  baseline: 31 packets, 0 events). The other attacks are found late, or not at all.
+- **The PCA baseline also loses with these features.** With the same 80 features, the
+  baseline detects 3 of 9 attacks with each main rule (115 features: 5 and 4). It loses
+  Active Wiretap and ARP MitM (`results/feature_sets.csv`, set `no_jitter_no_slow`).
+
+**Conclusion of sections 4.3 and 4.7 to 4.9.** The features that carry the clock also
+carry a large part of the attack signal: they are the long-memory statistics. When the
+clock is removed, the trees become trustworthy, but they lose their early detections. For
+early detection on this dataset, the PCA baseline with all 115 features stays the best
+method. It sees no labels, so the clock cannot give it a false detection.
+
 ### 5. Limits
 
 - **The labels mark time periods more than single packets.** Three attack starts are round
@@ -749,7 +789,8 @@ rate. These statistics also need a long time to settle after the recording start
   not determine what the other clock features measure.
 - **The clock is not fully removed.** Relative features remove it in one more recording
   (section 4.3). Without the jitter features, four of nine recordings pass the clock gate
-  (section 4.8). Supervised results stay untrustworthy for the other five.
+  (section 4.8); without the slowest statistics too, six of nine (section 4.9). But then
+  the trees lose their early detections.
 
 ### 6. Is it ready for production?
 
