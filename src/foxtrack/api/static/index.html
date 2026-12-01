@@ -67,56 +67,11 @@
 <body>
 <main>
   <h1>FoxTrack</h1>
-  <p class="sub">Early attack detection on network traffic. <span id="modeIntro">The detector learns the normal traffic of a network and gives an alert when the traffic changes.</span></p>
+  <p class="sub">Early attack detection on network traffic. A gradient-boosted tree model, the Flow GBT, scores each network flow early, after its first packets. Upload a recorded capture to see the alerts.</p>
 
-  <div class="controls">
-    <label id="modeControl">Dashboard mode
-      <select id="mode">
-        <option value="baseline">PCA baseline</option>
-        <option value="flow_gbt">Flow GBT</option>
-      </select>
-    </label>
-  </div>
-  <div class="controls" id="baselineControls">
-    <label>Recording <select id="model"></select></label>
-    <label>Alert rule <select id="rule"></select></label>
-    <label>Target false positive rate <select id="fpr"></select></label>
-    <button id="play" type="button">Replay</button>
-  </div>
   <p id="error" class="error" role="alert"></p>
 
-  <div id="baselineView">
-    <p id="source" class="sub" style="margin:-6px 0 14px"></p>
-    <div class="card">
-      <div id="status" class="status" role="status"><span class="icon" aria-hidden="true">✓</span><span id="statusText">Loading</span></div>
-      <div class="tiles">
-        <div class="tile"><div class="name">Detection delay</div><div class="value" id="tDelay">–</div><div class="note" id="tDelayNote"></div></div>
-        <div class="tile"><div class="name">False alarm events before the attack</div><div class="value" id="tEvents">–</div><div class="note" id="tEventsNote"></div></div>
-        <div class="tile"><div class="name">Malicious packets with an alert</div><div class="value" id="tRecall">–</div><div class="note" id="tRecallNote"></div></div>
-        <div class="tile"><div class="name">Packets replayed</div><div class="value" id="tSeen">–</div><div class="note" id="tSeenNote"></div></div>
-      </div>
-
-      <h2 id="chartTitle">Detector score</h2>
-      <div class="plot" id="plot" tabindex="0" aria-label="Detector score for each packet near the attack start. Use the left and right arrow keys to read values.">
-        <svg id="chart" viewBox="0 0 1080 360" role="img" aria-labelledby="chartTitle"></svg>
-        <div class="tip" id="tip"></div>
-      </div>
-      <div class="key">
-        <span><i style="width:18px;border-top:2px solid var(--series)"></i>Detector score</span>
-        <span><i style="width:18px;border-top:1.5px dashed var(--ink-2)"></i>Alert threshold</span>
-        <span><i style="width:3px;height:12px;background:var(--critical)"></i>Packet with an alert</span>
-        <span><i style="width:14px;height:12px;background:var(--attack-band);border:1px solid var(--border)"></i>Attack period (label of the dataset)</span>
-      </div>
-    </div>
-
-    <div class="section card">
-      <h2>Results on the full recordings</h2>
-      <p class="sub" style="margin-bottom:10px">From the training run on Kaggle, for the selected alert rule and target rate. The replay above uses 10,000 packets near the attack start. These results use all test packets of each recording, so the numbers are different. A delay that is not credible is an alert that false alarms can explain.</p>
-      <div class="tablewrap"><table id="results"><thead></thead><tbody></tbody></table></div>
-    </div>
-  </div>
-
-  <div class="section card" id="flowPanel" hidden>
+  <div class="section card" id="flowPanel">
     <h2>Flow GBT held-out performance</h2>
     <p class="sub" id="flowSummary">Metrics are calculated on the held-out test partition. Flows are kept within one partition; results are flow snapshots, not packet-level early-detection metrics.</p>
     <div id="flowEmpty" hidden>
@@ -166,9 +121,7 @@ python -m foxtrack.flow train --dataset-dir data/flow-parquet --output-dir data/
 <script>
 const $ = (id) => document.getElementById(id);
 const fmt = (n) => Number(n).toLocaleString("en-US");
-const W = 1080, H = 360, M = { l: 56, r: 16, t: 14, b: 62 };
-const PW = W - M.l - M.r, PH = H - M.t - M.b, RUG_Y = H - M.b + 26;
-let models = [], demo = null, flowResults = null, shown = 0, timer = null, hoverIdx = null;
+let flowResults = null;
 
 async function getJSON(url) {
   const res = await fetch(url);
@@ -185,178 +138,6 @@ function el(name, attrs, text) {
   if (text !== undefined) node.textContent = text;
   return node;
 }
-// The score has a very large range (benign near the threshold, an attack 10 to 1,000 times more),
-// so the vertical axis is a log scale. Values less than the lower limit of the axis are drawn at the limit.
-const display = (v) => Math.log10(Math.max(v, demo.floor));
-const xOf = (i) => M.l + (i / (demo.values.length - 1)) * PW;
-const yOf = (v) => M.t + PH - ((display(v) - demo.y0) / (demo.y1 - demo.y0)) * PH;
-
-function setOptions(select, items, current) {
-  select.replaceChildren(...items.map(([value, text]) => {
-    const o = document.createElement("option"); o.value = value; o.textContent = text; o.selected = value === current; return o;
-  }));
-}
-function fillSettings() {
-  const m = models.find((x) => x.name === $("model").value);
-  // Where the service got this model: a file, or a run of the MLflow record.
-  const src = m.source || { type: "file" };
-  $("source").textContent = src.type === "mlflow"
-    ? "Model from MLflow: experiment " + src.experiment + ", run " + src.run_id.slice(0, 8) + " (" + new Date(src.run_start_ms).toISOString().slice(0, 16).replace("T", " ") + " UTC)"
-    : "Model from a file in models/pca_baseline";
-  const rules = [...new Set(m.settings.map((s) => s.alert_rule))];
-  const fprs = [...new Set(m.settings.map((s) => s.target_fpr))].sort((a, b) => a - b);
-  const names = { "threshold": "Threshold (one packet)", "mean of 100": "Mean of the last 100 packets" };
-  setOptions($("rule"), rules.map((r) => [r, names[r] || r + " packets"]), rules.includes($("rule").value) ? $("rule").value : (rules.includes("mean of 100") ? "mean of 100" : rules[0]));
-  const cur = fprs.map(String).includes($("fpr").value) ? $("fpr").value : String(fprs[0]);
-  setOptions($("fpr"), fprs.map((f) => [String(f), f + "  (" + fmt(f * 1e5) + " for each 100,000 packets)"]), cur);
-}
-
-async function load() {
-  stop();
-  $("error").textContent = "";
-  const q = "alert_rule=" + encodeURIComponent($("rule").value) + "&target_fpr=" + $("fpr").value;
-  try {
-    const [d, rows] = await Promise.all([getJSON("/api/demo/" + $("model").value + "?" + q), getJSON("/api/results?" + q)]);
-    demo = d;
-    demo.smooth = demo.alert_rule.startsWith("mean");
-    demo.floor = demo.threshold / 30;
-    demo.y0 = Math.log10(demo.floor);
-    demo.y1 = Math.log10(Math.max(Math.max(...demo.values), demo.threshold * 3) * 1.5);
-    // False alarm events before the attack, at each position (alerts less than 100 packets apart are one event).
-    demo.eventsAt = new Int32Array(demo.values.length); demo.alertsAt = new Int32Array(demo.values.length);
-    let events = 0, last = -1e9, count = 0;
-    demo.firstAlertAfter = -1;
-    for (let i = 0; i < demo.values.length; i++) {
-      if (demo.alerts[i]) {
-        if (i < demo.attack_start) { if (i - last > 100) events++; last = i; }
-        else { count++; if (demo.firstAlertAfter < 0) demo.firstAlertAfter = i; }
-      }
-      demo.eventsAt[i] = events; demo.alertsAt[i] = count;
-    }
-    demo.malAt = new Int32Array(demo.values.length); let mal = 0, hit = 0; demo.hitAt = new Int32Array(demo.values.length);
-    for (let i = 0; i < demo.values.length; i++) { if (demo.labels[i]) { mal++; if (demo.alerts[i]) hit++; } demo.malAt[i] = mal; demo.hitAt[i] = hit; }
-    demo.full = rows.find((r) => r.attack === demo.model) || null;
-    shown = demo.values.length;
-    $("chartTitle").textContent = (demo.smooth ? "Mean of the detector score, last 100 packets" : "Detector score for each packet") + " (log scale) – " + demo.title;
-    draw(); tiles(); table(rows);
-  } catch (e) { $("error").textContent = "Cannot load the data: " + e.message; }
-}
-
-function draw() {
-  const svg = $("chart"); svg.replaceChildren();
-  const n = demo.values.length, a = demo.attack_start;
-  // Attack period and gridlines
-  svg.append(el("rect", { x: xOf(a), y: M.t, width: M.l + PW - xOf(a), height: PH, fill: "var(--attack-band)" }));
-  for (let e = Math.ceil(demo.y0); e <= Math.floor(demo.y1); e++) {
-    const y = M.t + PH - ((e - demo.y0) / (demo.y1 - demo.y0)) * PH, v = Math.pow(10, e);
-    svg.append(el("line", { x1: M.l, x2: M.l + PW, y1: y, y2: y, stroke: "var(--grid)", "stroke-width": 1 }));
-    svg.append(el("text", { x: M.l - 8, y: y + 4, "text-anchor": "end" }, v >= 1 ? fmt(v) : String(Number(v.toPrecision(1)))));
-  }
-  svg.append(el("line", { x1: M.l, x2: M.l + PW, y1: M.t + PH, y2: M.t + PH, stroke: "var(--axis)", "stroke-width": 1 }));
-  // X ticks: packets from the attack start
-  const step = 1000;
-  for (let rel = Math.ceil(-a / step) * step; rel <= n - 1 - a; rel += step) {
-    const x = xOf(rel + a);
-    svg.append(el("text", { x, y: M.t + PH + 16, "text-anchor": "middle" }, rel === 0 ? "0" : (rel > 0 ? "+" : "−") + fmt(Math.abs(rel))));
-  }
-  svg.append(el("text", { x: M.l + PW / 2, y: H - 4, "text-anchor": "middle", class: "lbl" }, "Packets from the attack start"));
-  svg.append(el("text", { x: M.l - 8, y: RUG_Y + 10, "text-anchor": "end", class: "lbl" }, "Alerts"));
-  // Attack start
-  svg.append(el("line", { x1: xOf(a), x2: xOf(a), y1: M.t, y2: M.t + PH, stroke: "var(--ink-2)", "stroke-width": 1 }));
-  svg.append(el("text", { x: xOf(a) + 6, y: M.t + 12, class: "lbl" }, "attack start"));
-  // Threshold
-  const ty = yOf(demo.threshold);
-  svg.append(el("line", { x1: M.l, x2: M.l + PW, y1: ty, y2: ty, stroke: "var(--ink-2)", "stroke-width": 1.5, "stroke-dasharray": "5 4" }));
-  svg.append(el("text", { x: M.l + 6, y: ty - 6, class: "lbl" }, "alert threshold"));
-  // Score line: the maximum of each pixel column, so that single peaks stay visible.
-  const cols = Math.min(PW, shown), pts = [];
-  for (let c = 0; c < cols; c++) {
-    const from = Math.floor(c * shown / cols), to = Math.max(from + 1, Math.floor((c + 1) * shown / cols));
-    let best = from; for (let i = from; i < to; i++) if (demo.values[i] > demo.values[best]) best = i;
-    pts.push(xOf(best).toFixed(1) + "," + yOf(demo.values[best]).toFixed(1));
-  }
-  svg.append(el("polyline", { points: pts.join(" "), fill: "none", stroke: "var(--series)", "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" }));
-  // Alert marks
-  let d = "";
-  for (let c = 0; c < PW; c++) {
-    const from = Math.floor(c * n / PW), to = Math.min(shown, Math.floor((c + 1) * n / PW));
-    for (let i = from; i < to; i++) if (demo.alerts[i]) { d += "M" + (M.l + c + 0.5) + " " + RUG_Y + "v12"; break; }
-  }
-  svg.append(el("path", { d, stroke: "var(--critical)", "stroke-width": 1.2 }));
-  if (hoverIdx !== null && hoverIdx < shown) {
-    svg.append(el("line", { x1: xOf(hoverIdx), x2: xOf(hoverIdx), y1: M.t, y2: RUG_Y + 12, stroke: "var(--muted)", "stroke-width": 1 }));
-    svg.append(el("circle", { cx: xOf(hoverIdx), cy: yOf(demo.values[hoverIdx]), r: 4.5, fill: "var(--series)", stroke: "var(--surface)", "stroke-width": 2 }));
-  }
-}
-
-function tiles() {
-  const a = demo.attack_start, i = Math.max(0, shown - 1), full = shown === demo.values.length;
-  const detectedAt = demo.firstAlertAfter >= 0 && demo.firstAlertAfter < shown ? demo.firstAlertAfter : -1;
-  const status = $("status"), icon = status.querySelector(".icon");
-  // The replay has few packets. The credibility check of the full recording decides the wording.
-  const credible = demo.full ? demo.full.delay_credible === true : null;
-  if (detectedAt >= 0) {
-    const after = fmt(detectedAt - a) + " packets after the attack start";
-    $("statusText").replaceChildren();
-    if (credible === false) {
-      status.className = "status unsure"; icon.textContent = "?";
-      $("statusText").append("Alert, but not a credible detection ", Object.assign(document.createElement("small"),
-        { textContent: after + ". In the full recording, false alarms can explain this alert." }));
-    } else {
-      status.className = "status alert"; icon.textContent = "!";
-      $("statusText").append("Attack detected ", Object.assign(document.createElement("small"),
-        { textContent: after + (credible ? ". Credible in the full recording." : "") }));
-    }
-  } else if (shown <= a) {
-    status.className = "status"; icon.textContent = "✓";
-    $("statusText").textContent = "Normal traffic";
-  } else {
-    // The attack is in progress and the detector gives no alert. A green mark would be wrong here.
-    status.className = "status unsure"; icon.textContent = "?";
-    $("statusText").replaceChildren(full ? "Attack not detected " : "Attack in progress, no alert yet ");
-    if (full) $("statusText").append(Object.assign(document.createElement("small"),
-      { textContent: "No alert in " + fmt(shown - a) + " packets after the attack start." }));
-  }
-  $("tDelay").textContent = detectedAt >= 0 ? fmt(detectedAt - a) : "–";
-  $("tDelayNote").textContent = detectedAt >= 0
-    ? "packets after the attack start" + (credible === false ? " (not credible)" : "")
-    : (full ? "not detected in this replay" : "");
-  $("tEvents").textContent = fmt(demo.eventsAt[Math.min(i, a - 1)]);
-  $("tEventsNote").textContent = "in " + fmt(Math.min(shown, a)) + " benign packets";
-  const mal = demo.malAt[i], hit = demo.hitAt[i];
-  $("tRecall").textContent = mal ? (100 * hit / mal).toFixed(1) + "%" : "–";
-  $("tRecallNote").textContent = mal ? fmt(hit) + " of " + fmt(mal) + " malicious packets" : "";
-  $("tSeen").textContent = fmt(shown);
-  $("tSeenNote").textContent = "of " + fmt(demo.values.length);
-}
-
-function table(rows) {
-  const cols = [["title", "Attack"], ["delay_packets", "Delay (packets)"], ["delay_credible", "Credible"], ["false_alarm_events", "False alarm events"],
-    ["false_alarm_events_per_100k_upper95", "Upper limit, events per 100,000"], ["packet_recall", "Recall"], ["placebo_credible", "Placebo accepted"]];
-  const head = document.createElement("tr");
-  cols.forEach(([, text]) => { const th = document.createElement("th"); th.textContent = text; head.append(th); });
-  $("results").tHead.replaceChildren(head);
-  const body = rows.map((r) => {
-    const tr = document.createElement("tr"); if (r.attack === demo.model) tr.className = "current";
-    cols.forEach(([key]) => {
-      const td = document.createElement("td"); const v = r[key];
-      if (v === null || v === undefined) { td.textContent = "–"; td.className = "muted"; }
-      else if (key === "delay_credible") td.textContent = v ? "Yes" : "No";
-      else if (key === "delay_packets" && r.delay_credible !== true) {
-        td.className = "muted"; td.textContent = fmt(v);
-        td.append(Object.assign(document.createElement("span"), { className: "tag", textContent: "not credible" }));
-      }
-      else if (key === "packet_recall") td.textContent = (100 * v).toFixed(1) + "%";
-      else if (key === "false_alarm_events_per_100k_upper95") td.textContent = v.toFixed(1);
-      else if (key === "placebo_credible") td.textContent = v + " of " + (r.placebo_starts ?? 6);
-      else td.textContent = typeof v === "number" ? fmt(v) : v;
-      tr.append(td);
-    });
-    return tr;
-  });
-  $("results").tBodies[0].replaceChildren(...body);
-}
-
 function showFlowResults() {
   $("flowEmpty").hidden = !!flowResults;
   $("flowContent").hidden = !flowResults;
@@ -444,10 +225,6 @@ function drawUpload(r) {
   tl.alerts.forEach((a, i) => { if (a > 0) { const xx = x(tl.t[i] + tl.width / 2).toFixed(1); d += `M${xx},${m.t + ph + 22}v8`; } });
   svg.append(el("path", { d, stroke: "var(--critical)", "stroke-width": 2 }));
 }
-const MODE_INTRO = {
-  baseline: "PCA baseline: the detector learns the normal traffic of a network and gives an alert when the traffic changes.",
-  flow_gbt: "Flow GBT: a gradient-boosted tree model scores each network flow early, after its first packets. Upload a recorded capture to see the alerts.",
-};
 function sustainedNote(r) {
   const rule = "the first alert with " + r.sustained_rule.alerts + " or more alerts in the " + r.sustained_rule.window_s + " s after it";
   if (r.first_sustained_alert_s === null) return rule;
@@ -502,88 +279,16 @@ async function scoreUpload(ev) {
   } finally { $("scoreBtn").disabled = false; }
 }
 
-function showMode() {
-  const flowMode = $("mode").value === "flow_gbt";
-  $("baselineControls").hidden = flowMode;
-  $("baselineView").hidden = flowMode;
-  $("flowPanel").hidden = !flowMode;
-  $("modeIntro").textContent = MODE_INTRO[flowMode ? "flow_gbt" : "baseline"];
-  $("uploadPanel").hidden = !flowMode || !(flowResults && flowResults.upload_available);
-  $("error").textContent = "";
-  if (flowMode) { showFlowResults(); showFlowByRecording(); }
-  else load();
-}
-
-function stop() { if (timer) { cancelAnimationFrame(timer); timer = null; $("play").textContent = "Replay"; } }
-function play() {
-  if (timer) { stop(); shown = demo.values.length; draw(); tiles(); return; }
-  if (!demo) return;
-  const n = demo.values.length, t0 = performance.now(), duration = 9000;
-  $("play").textContent = "Stop";
-  const frame = (now) => {
-    shown = Math.max(2, Math.min(n, Math.round(n * (now - t0) / duration)));
-    draw(); tiles();
-    if (shown < n) timer = requestAnimationFrame(frame); else stop();
-  };
-  timer = requestAnimationFrame(frame);
-}
-
-function showTip(i) {
-  if (!demo) return;
-  hoverIdx = Math.max(0, Math.min(shown - 1, i));
-  draw();
-  const tip = $("tip"), rel = hoverIdx - demo.attack_start;
-  tip.replaceChildren();
-  const line = (strong, rest) => { const div = document.createElement("div"); const b = document.createElement("b"); b.textContent = strong; div.append(b, " " + rest); tip.append(div); };
-  const sig = (v) => Number(v.toPrecision(3)).toLocaleString("en-US", { maximumSignificantDigits: 3 });
-  line(sig(demo.values[hoverIdx]), "score (threshold " + sig(demo.threshold) + ")");
-  line((rel >= 0 ? "+" : "−") + fmt(Math.abs(rel)), "packets from the attack start");
-  line(demo.alerts[hoverIdx] ? "Alert" : "No alert", demo.labels[hoverIdx] ? "· malicious packet" : "· benign packet");
-  tip.style.display = "block";
-  const box = $("plot").getBoundingClientRect(), px = xOf(hoverIdx) / W * box.width;
-  tip.style.left = Math.min(box.width - tip.offsetWidth - 4, Math.max(4, px + 12)) + "px";
-  tip.style.top = "8px";
-}
-function hideTip() { hoverIdx = null; $("tip").style.display = "none"; if (demo) draw(); }
-$("plot").addEventListener("pointermove", (e) => {
-  const box = $("chart").getBoundingClientRect(), x = (e.clientX - box.left) / box.width * W;
-  if (x < M.l || x > M.l + PW) return hideTip();
-  showTip(Math.round((x - M.l) / PW * (demo.values.length - 1)));
-});
-$("plot").addEventListener("pointerleave", hideTip);
-$("plot").addEventListener("blur", hideTip);
-$("plot").addEventListener("keydown", (e) => {
-  if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
-  e.preventDefault();
-  const stepSize = e.shiftKey ? 500 : 50, base = hoverIdx === null ? demo.attack_start : hoverIdx;
-  showTip(base + (e.key === "ArrowRight" ? stepSize : -stepSize));
-});
-
-$("mode").addEventListener("change", showMode);
 $("uploadForm").addEventListener("submit", scoreUpload);
-$("model").addEventListener("change", () => { fillSettings(); load(); });
-$("rule").addEventListener("change", load);
-$("fpr").addEventListener("change", load);
-$("play").addEventListener("click", play);
-
 (async () => {
   try {
-    models = (await getJSON("/api/models")).filter((m) => m.has_demo);
     flowResults = await getJSON("/api/flow-gbt/results").catch((e) => {
       if (e.status === 404) return null;
       throw e;
     });
-    // Both modes are always offered. The Flow GBT view explains how to train a model when there is none.
-    const modes = [];
-    if (models.length) modes.push(["baseline", "PCA baseline"]);
-    modes.push(["flow_gbt", "Flow GBT"]);
-    setOptions($("mode"), modes, models.length ? "baseline" : "flow_gbt");
-    if (models.length) {
-      setOptions($("model"), models.map((m) => [m.name, m.title]), models.find((m) => m.name === "mirai_botnet") ? "mirai_botnet" : models[0].name);
-      fillSettings();
-    }
-    showMode();
-  } catch (e) { $("error").textContent = "Cannot start the dashboard: " + e.message; $("statusText").textContent = "No data"; }
+    $("uploadPanel").hidden = !(flowResults && flowResults.upload_available);
+    showFlowResults(); showFlowByRecording();
+  } catch (e) { $("error").textContent = "Cannot start the dashboard: " + e.message; }
 })();
 </script>
 </body>

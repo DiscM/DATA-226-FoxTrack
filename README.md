@@ -32,7 +32,7 @@ the PCAP files of the dataset.
 - The system is a proof of concept. It is not ready for a production network.
 
 The project started with models on the 115 packet features of the dataset: a PCA baseline
-and supervised models. The dashboard still has the PCA baseline as a second mode. The code,
+and supervised models. The service and the dashboard do not use them. The code,
 notebooks 01 to 06, and the result tables of that work are in the repository, and
 `results/RUNS.md` lists its runs.
 
@@ -42,7 +42,7 @@ notebooks 01 to 06, and the result tables of that work are in the repository, an
 | Models | Spark MLlib: gradient-boosted trees (Flow GBT); earlier work: PCA, logistic regression |
 | Packet capture parsing | dpkt (PCAP and PCAPNG) |
 | Experiment records and model source | MLflow |
-| Service | FastAPI, NumPy (the Flow GBT and the PCA baseline need no Spark) |
+| Service | FastAPI, NumPy (the Flow GBT needs no Spark) |
 | Dashboard | One HTML page, served by the service |
 | Compute | Kaggle Notebooks (training), a laptop (service) |
 
@@ -70,9 +70,8 @@ pip install -r requirements-serve.txt
 uvicorn foxtrack.api.app:app --app-dir src
 ```
 
-Open http://127.0.0.1:8000 and select **Flow GBT** in the **Dashboard mode** menu. (With no
-demo packets for the PCA baseline, the dashboard opens in this mode.) The trained model is in
-`models/flow_gbt/`, so no training or download of a model is necessary.
+Open http://127.0.0.1:8000. The trained model is in `models/flow_gbt/`, so no training or
+download of a model is necessary. The top of the page shows the test results of the model.
 
 1. Get a capture. For a first look, download `Mirai Botnet/Mirai_pcap.pcap` (75 MB) and
    `Mirai Botnet/mirai_labels.csv` from the
@@ -84,57 +83,14 @@ demo packets for the PCA baseline, the dashboard opens in this mode.) The traine
 3. Select **Score capture**. The Mirai capture takes about 12 seconds.
 
 The dashboard shows the snapshots with an alert, the first alert, the first sustained alert
-(see [Use the API](#3-use-the-api)), a chart of the highest flow score over time, and the 15 flows with the highest score. The service deletes the
+(see [Use the API](#2-use-the-api)), a chart of the highest flow score over time, and the 15 flows with the highest score. The service deletes the
 uploaded files after the request. The upload limit is 1,024 MB (`FOXTRACK_MAX_UPLOAD_MB`).
 
 The model was trained on the nine Kitsune captures, so a Kitsune capture is not a fair test
 of the model: most of it was training data. It is a good demo. This scores a recorded file;
 it is not live capture.
 
-### 2. Replay the PCA baseline (optional)
-
-The **PCA baseline** mode replays recorded packets. These packets are a part of the Kitsune dataset, so
-they are not in this repository. Put them in the folder `demo_data/` in one of two ways:
-
-- **From the Kaggle run of notebook 02 (all nine recordings, 27 MB):** the files are in the
-  output of the Kaggle notebook `foxtrack-02-baseline-anomaly`, in the folder
-  `baseline/demo`. Open the notebook on Kaggle, select **Output**, download the nine `.npz`
-  files of that folder, and copy them to `demo_data/`. The notebook is in the Kaggle
-  account of the project owner, so you need access to it. If you run notebook 02 in your
-  own account, the same folder is in your own output.
-- **From the public dataset:** download the two files of a recording from the
-  [dataset page](https://www.kaggle.com/datasets/ymirsky/network-attack-dataset-kitsune)
-  into a folder with the same name as on Kaggle, then build the demo file. Mirai is the
-  smallest recording (1.4 GB). The other feature files are 5 to 12 GB each.
-
-```
-kitsune/Mirai Botnet/Mirai_dataset.csv
-kitsune/Mirai Botnet/mirai_labels.csv
-```
-
-```bash
-pip install pandas
-```
-
-```bash
-python scripts/make_demo_data.py kitsune
-```
-
-Then start the service again, and select **PCA baseline** in the **Dashboard mode** menu.
-Select a recording, then select **Replay**. The dashboard sends 10,000 recorded packets
-through the detector and shows the score, the alerts, the detection delay, and the false alarm
-events.
-
-Good recordings for a first look:
-
-| Recording | What it shows |
-|---|---|
-| Mirai | A credible detection, 42 packets after the attack start |
-| OS Scan | A credible detection with zero false alarm events |
-| Active Wiretap | An alert that is not credible |
-| ARP MitM | An attack that the model does not detect |
-
-### 3. Use the API
+### 2. Use the API
 
 The API page is at http://127.0.0.1:8000/docs.
 
@@ -142,12 +98,7 @@ The API page is at http://127.0.0.1:8000/docs.
 |---|---|
 | `POST /api/flow-gbt/score` | **Flow GBT:** score an uploaded capture (`pcap`), with optional per-packet labels (`labels`) |
 | `GET /api/flow-gbt/results` | Flow GBT: test metrics, overall and for each recording |
-| `GET /api/models` | PCA baseline: the trained models and their settings |
-| `POST /api/predict` | Scores and alerts for a sequence of packets (115 features each) |
-| `POST /api/sessions` | Start a detector that keeps its history, for a stream of packets |
-| `POST /api/sessions/{id}/packets` | Send the next packets of the stream |
-| `GET /api/demo/{model}` | Replay the recorded packets near the attack start |
-| `GET /api/results` | Results of the full recordings for one setting |
+| `GET /api/health` | Status of the service, and if the model file is there |
 
 Example: score a capture with the Flow GBT.
 
@@ -168,28 +119,7 @@ capture, the first sustained alert is at 200 s, but the attack starts at 4,459 s
 label file, the dashboard says when the first sustained alert comes before the first
 malicious snapshot.
 
-### 4. Use the PCA models of the MLflow record
-
-MLflow is the link between training and deployment. Each training run on Kaggle records its
-parameters, its metrics, and its trained model in MLflow. The service can take its models
-from that record:
-
-```bash
-pip install mlflow
-```
-
-```bash
-FOXTRACK_MLFLOW_DIR=results/mlflow/baseline uvicorn foxtrack.api.app:app --app-dir src
-```
-
-The service then selects the newest completed run of each attack. `GET /api/models` and the
-dashboard show the MLflow run of each model. With no `FOXTRACK_MLFLOW_DIR`, the service
-reads the model files in `models/pca_baseline/`, which are copies of the same models.
-
-To use the models of a new training run, download `mlflow.db` and the folder `mlruns` from
-the output of notebook 02, put them in one folder, and set `FOXTRACK_MLFLOW_DIR` to it.
-
-### 5. Run the tests
+### 3. Run the tests
 
 The tests need Java 17 or later, because some of them start Spark.
 
@@ -203,7 +133,7 @@ pytest
 
 Run the test suite with `pytest`.
 
-### 6. Train the models again
+### 4. Train the models again
 
 The Flow GBT: notebook 07 trains it on Kaggle from the PCAP files of the dataset, in about 11
 minutes, and gives the same model as `models/flow_gbt/`. To train it on your own computer,
@@ -234,8 +164,7 @@ has each notebook with the output of its Kaggle run. GitHub shows them in the br
 
 FoxTrack also has an offline flow-based path. It extracts the version-2, 63-feature flow
 snapshots from PCAP files, trains a Spark MLlib GBT classifier, records the run in MLflow,
-and can score another PCAP in batches. This is separate from the existing 115-feature PCA
-API and does not add live capture. Training and scoring need Java and the full
+and can score another PCAP in batches. It does not add live capture. Training and scoring need Java and the full
 `requirements.txt`. PCAP parsing and flow feature extraction are implemented in Python
 with `dpkt`; no Rust toolchain or separate extension build is needed.
 
@@ -283,12 +212,9 @@ $env:FOXTRACK_FLOW_GBT_DIR = "data\flow-model"
 uvicorn foxtrack.api.app:app --app-dir src
 ```
 
-The dashboard always offers **PCA baseline** and **Flow GBT** modes. The PCA view remains the
-default; the Flow GBT view reports test ROC-AUC, PR-AUC, precision, recall, false-positive
-rate, threshold, snapshot counts by split, and the test results of each recording. Its
-flow-snapshot metrics are not directly comparable to the PCA view's packet-level
-early-detection results. With no trained flow model, the Flow GBT view shows the commands to
-train one.
+The dashboard reports test ROC-AUC, PR-AUC, precision, recall, false-positive rate,
+threshold, snapshot counts by split, and the test results of each recording. With no trained
+flow model, it shows the commands to train one.
 
 #### The trained flow model and PCAP upload
 
@@ -328,20 +254,19 @@ notebooks/               the seven Kaggle notebooks
 notebooks/executed/      the same notebooks with the output of their Kaggle runs
 src/foxtrack/etl.py          CSV to Parquet with Spark
 src/foxtrack/split.py        train, calibration, and test ranges
-src/foxtrack/anomaly.py      baseline model: scaler and PCA (Spark MLlib)
-src/foxtrack/supervised.py   logistic regression and gradient-boosted trees, clock test and clock gate
-src/foxtrack/relative.py     relative features: each feature compared with the traffic before it
+src/foxtrack/anomaly.py      earlier work: PCA baseline model (Spark MLlib)
+src/foxtrack/supervised.py   earlier work: supervised models on the 115 features, clock test and clock gate
+src/foxtrack/relative.py     earlier work: relative features
 src/foxtrack/metrics.py      delay, alert rules, false alarm events, credibility, placebo
-src/foxtrack/serving/        the trained detector in NumPy, and the loader for an MLflow record
+src/foxtrack/serving/        earlier work: the PCA detector in NumPy, and the loader for an MLflow record
 src/foxtrack/flow.py         offline PCAP-to-flow extraction, Spark GBT training, and scoring
 src/foxtrack/flow_feature_schema.json  portable version-2 flow feature schema
 src/foxtrack/flow_extract.py Python PCAP parser and flow feature extractor
 src/foxtrack/flow_serving.py the flow GBT in NumPy, its export from Spark, and capture scoring
-src/foxtrack/demo.py         builds the demo packets from downloaded dataset files
+src/foxtrack/demo.py         earlier work: builds replay packets for the PCA detector
 src/foxtrack/api/            the FastAPI service and the dashboard page
-models/pca_baseline/     nine trained models
+models/pca_baseline/     earlier work: nine trained PCA models
 models/flow_gbt/         the flow GBT for PCAP upload (NumPy JSON) and its training metadata
-demo_data/               10,000 packets near each attack start (not in git, see Quick start)
 results/                 result tables, run logs, MLflow record, and RUNS.md
 reports/figures/         figures and dashboard screenshots
 scripts/                 figure script and analysis scripts
@@ -622,8 +547,7 @@ A production system would need:
 - `results/mlflow/` also has the MLflow records of the confound test (three files) and of
   the settings test.
 - `results/mlflow/baseline/` has the MLflow record of the final baseline run: the database,
-  the model file of each run, and a CSV summary. The service can load its models from it
-  (see Quick start, step 4). To open the record in the MLflow page:
+  the model file of each run, and a CSV summary. To open the record in the MLflow page:
 
 ```bash
 mlflow ui --backend-store-uri sqlite:///results/mlflow/baseline/mlflow.db

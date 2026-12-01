@@ -99,8 +99,7 @@ def upload_client(tmp_path, monkeypatch):
     monkeypatch.setenv("FOXTRACK_MAX_UPLOAD_MB", "0.01")
     path = tmp_path / "flow_gbt.json"
     path.write_text(json.dumps(model_data()))
-    app = create_app(tmp_path / "models", tmp_path / "demo", tmp_path / "results.csv",
-                     flow_gbt_dir=tmp_path / "no-training-output", flow_model_path=path)
+    app = create_app(flow_gbt_dir=tmp_path / "no-training-output", flow_model_path=path)
     return TestClient(app)
 
 
@@ -134,8 +133,7 @@ def test_results_come_from_the_model_file_and_offer_upload(upload_client):
 
 
 def test_no_model_file_means_no_upload(tmp_path):
-    app = create_app(tmp_path / "models", tmp_path / "demo", tmp_path / "results.csv",
-                     flow_gbt_dir=tmp_path / "none", flow_model_path=tmp_path / "none.json")
+    app = create_app(flow_gbt_dir=tmp_path / "none", flow_model_path=tmp_path / "none.json")
     client = TestClient(app)
     assert client.get("/api/flow-gbt/results").status_code == 404
     assert client.post("/api/flow-gbt/score", files={"pcap": ("c.pcap", b"x")}).status_code == 404
