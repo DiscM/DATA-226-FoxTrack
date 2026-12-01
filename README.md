@@ -2,36 +2,43 @@
 
 **Early attack detection on large-scale network traffic.** DATA 226 group project.
 
-FoxTrack detects attacks in network traffic. The service uses the **Flow GBT**: a
+FoxTrack detects attacks in network traffic. Its model is the **Flow GBT**: a
 gradient-boosted tree model that scores each network flow early, after its first packets.
 Upload a recorded capture (PCAP or PCAPNG) to the dashboard, and it shows the alerts and the
-flows with the highest score. The project also has a research model, the **PCA baseline**,
-which learns the normal traffic of a network and measures the detection delay in packets.
+flows with the highest score.
 
 It uses the [Kitsune Network Attack Dataset](https://www.kaggle.com/datasets/ymirsky/network-attack-dataset-kitsune):
 21.0 million packets in nine recordings, one attack type in each recording. The Flow GBT uses
-the PCAP files of the dataset, and the PCA baseline uses its 115-feature files.
+the PCAP files of the dataset.
 
 ![The dashboard: the Flow GBT after an upload of the Mirai capture](reports/figures/dashboard_flow_upload.png)
 
 **Primary results**
 
-- The Flow GBT, trained on the flows of all nine recordings, finds 97.5% of the malicious
-  flow snapshots in the test part, with a false positive rate of 0.43% (ROC-AUC 0.990). These
-  numbers are mostly SSDP Flood and OS Scan. It misses Mirai (0% recall) and finds 44% of
-  SSL Renegotiation. The test uses later flows of the same networks
-  ([details](#the-trained-flow-model-and-pcap-upload)).
-- The PCA baseline, trained on normal traffic only, gives a credible early detection for
-  five of nine attacks, with zero false alarm events in seven of nine recordings. With other settings
-  the count is three to five, and the detection delay of two attacks changes.
-- Supervised models looked better at first, but they had learned that attacks come near the
-  end of each recording, not what an attack looks like. A test confirms this.
+- **Known recordings.** The Flow GBT, trained on the flows of all nine recordings, finds
+  97.5% of the malicious flow snapshots in the test part, with a false positive rate of 0.43%
+  (ROC-AUC 0.990). These numbers are mostly SSDP Flood and OS Scan. It misses Mirai (0%
+  recall) and finds 44% of SSL Renegotiation ([section 4.1](#41-test-on-later-flows-of-the-same-recordings)).
+- **Early.** When the model gives an alert for a malicious flow, the alert comes at the
+  first packet of the flow in 20,111 of 20,126 cases
+  ([section 4.2](#42-packets-to-the-first-alert)).
+- **A recording that the model did not see.** With one recording left out of the training,
+  the model gives a credible alert for five of nine attacks, and it finds 0% to 76% of the
+  malicious snapshots. The 97.5% is thus for attacks that the model trained on
+  ([section 4.3](#43-leave-one-recording-out)).
+- **Timing.** The flow features show the position in the recording for six of nine
+  recordings. The alerts follow this signal in one recording only
+  ([section 4.4](#44-timing-test)).
 - The system is a proof of concept. It is not ready for a production network.
+
+The project started with models on the 115 packet features of the dataset: a PCA baseline
+and supervised models. That work is in the [appendix](#appendix-earlier-work-on-the-115-packet-features).
+The dashboard still has the PCA baseline as a second mode.
 
 | Part | Technology |
 |---|---|
 | Data processing | Apache Spark (PySpark), Parquet |
-| Models | Spark MLlib: gradient-boosted trees (Flow GBT), PCA, logistic regression |
+| Models | Spark MLlib: gradient-boosted trees (Flow GBT); earlier work: PCA, logistic regression |
 | Packet capture parsing | dpkt (PCAP and PCAPNG) |
 | Experiment records and model source | MLflow |
 | Service | FastAPI, NumPy (the Flow GBT and the PCA baseline need no Spark) |
@@ -257,45 +264,11 @@ The trained Spark pipeline, feature schema hash, threshold, metrics, and MLflow 
 written to the output directory. The split assigns all snapshots from a flow to one
 partition, reducing leakage between train, validation, and test.
 
-#### Training method of the flow GBT
+#### Training on Kaggle and the dashboard
 
-The flow model and its training method come from the `evil_gbt_flow_model` branch
-(Naxodile), in `src/foxtrack/flow_extract.py` and `src/foxtrack/flow.py`.
+The training method is in report section 3.2.
 
-1. **Flows.** The extractor reads the packets in order and groups them into flows. A TCP or
-   UDP flow is the pair of endpoints (address and port) and the protocol, in both directions.
-   ICMP flows also use the type, code, and identifier. A packet that is not IP makes a
-   layer-2 flow of the two MAC addresses and the EtherType. A flow ends at a TCP RST, or when
-   both sides sent a FIN.
-2. **Snapshots.** A flow gives a snapshot (one row) after 1, 3, 5, 10, 20, and 50 packets,
-   then after each 100 packets, after each 5 seconds of the flow, and when the flow ends. A
-   model can thus decide early in a flow, before the flow ends.
-3. **Features.** Each snapshot has 63 features (`flow_feature_schema.json`, version 2):
-   packet and byte counts in each direction, duration, packets per second, TCP flag counts
-   and the handshake, protocol and port class, TTL, and statistics of the sizes, payloads,
-   and times between packets. The statistics and the payload inspection (application
-   protocol, HTTP method, TLS version, DNS query type, entropy, printable fraction) use the
-   first 8 packets of the flow, and at most 512 payload bytes of each packet. The features
-   contain no IP or MAC address and no clock time.
-4. **Label.** A snapshot is malicious if at least half of the packets of the flow up to
-   that snapshot have the label 1 in the Kitsune label file (`tau = 0.5`).
-5. **Split.** For each recording and each class (a flow is malicious if any snapshot is
-   malicious), the flows are put in order of their first packet. The first 70% of the flows
-   are training, the next 15% validation, and the last 15% test. All snapshots of one flow
-   are in one part, and the test flows come after the training flows in time.
-6. **Model.** Spark MLlib `GBTClassifier`: 30 trees, depth 5, step size 0.1, subsampling
-   rate 0.8, 64 bins, seed 7, logistic loss. Each class gets the weight
-   total / (2 × class count), so benign and malicious snapshots have the same total weight.
-7. **Threshold.** The lowest score at which at most 0.1% of the benign validation
-   snapshots have an alert (`--target-fpr`, default 0.001).
-8. **Evaluation.** Precision, recall, and false positive rate at this threshold, and ROC-AUC
-   and PR-AUC, on the test part. `scripts/export_flow_model.py` adds the test results of
-   each recording.
-9. **Record.** The output folder has the Spark pipeline, `metadata.json` (threshold,
-   metrics, feature schema hash, MLflow run ID), and a copy of the feature schema. MLflow
-   records the parameters and the test metrics in the experiment `flow_gbt`.
-
-Notebook 07 (`notebooks/07_flow_gbt.ipynb`) runs all of these steps on Kaggle. Its Kaggle run
+Notebook 07 (`notebooks/07_flow_gbt.ipynb`) runs all of the steps of that section on Kaggle. Its Kaggle run
 (run 26 in `results/RUNS.md`, about 11 minutes) made the same model as the one in
 `models/flow_gbt/`: the 30 trees, the tree weights, and the threshold are exactly equal, and the
 test results of each recording differ by at most 1.1e-16. Kaggle used PySpark 4.0.4, and the
@@ -342,99 +315,10 @@ The NumPy model gives the same probabilities as Spark on all 1,192,117 snapshots
 difference 1.7e-16). One snapshot has a different alert, because its score is equal to the
 threshold to the last bit.
 
-Test results (the last 15% of the flows of each recording, by start time):
-
-| Recording | Test snapshots | Malicious | Recall | False positive rate | ROC-AUC |
-|---|---|---|---|---|---|
-| SSDP Flood | 104,760 | 104,673 | 100.0% | 0.00% | 1.000 |
-| OS Scan | 19,680 | 19,678 | 99.9% | 0.00% | 1.000 |
-| Mirai | 7,560 | 2,706 | 0.0% | 0.35% | 0.601 |
-| Active Wiretap | 999 | 926 | 94.6% | 8.22% | 0.967 |
-| SSL Renegotiation | 980 | 929 | 44.1% | 0.00% | 0.976 |
-| Fuzzing | 286 | 270 | 100.0% | 0.00% | 1.000 |
-| SYN DoS | 264 | 175 | 100.0% | 0.00% | 1.000 |
-| ARP MitM | 88 | 16 | 87.5% | 0.00% | 0.981 |
-| Video Injection | 80 | 2 | 0.0% | 0.00% | 0.795 |
-
-- **The overall numbers are mostly SSDP Flood and OS Scan.** All test snapshots together give
-  ROC-AUC 0.990 and recall 97.5%, but Mirai has 0% recall, SSL Renegotiation 44%, and Video
-  Injection 0% (2 malicious test snapshots).
-- **The test is on the same nine networks and attacks as the training**, in later flows. It
-  does not show how the model works on a new network.
-- **A Kitsune capture is not a fair demo input.** Most of it was training data. For example,
-  the full Mirai capture gives 57.8% recall and 76 false alarms before the attack.
-- The time-ordered split puts few snapshots in some test parts (80 for Video Injection), so
-  these results are uncertain.
+The test results are in report section 4.
 
 `reports/figures/dashboard_flow_upload.png` shows the view after an upload of the Mirai
 capture with its labels.
-
-#### Checks on the flow model
-
-`scripts/flow_checks.py` runs three checks on the flow snapshots of all nine recordings
-(2026-12-01, in a cloud session; method and run times in `results/RUNS.md`). The second and
-third check train a GBT with the settings of the flow model again. They do not use
-`models/flow_gbt/`.
-
-**1. Packets to the first alert** (`results/flow_packets_to_alert.csv`). The test part has
-22,080 malicious flows. The model in `models/flow_gbt/` gives an alert for 20,126 of them
-(91%), and for 20,111 of these at the first snapshot (after one packet). Mirai has no alert
-for its 1,942 malicious test flows. Active Wiretap has an alert for 6 of 9, with a median of
-20 packets. 16 of 3,204 benign test flows have an alert, all in Mirai.
-
-**2. Leave one recording out** (`results/flow_leave_one_out.csv`). The model trains on the
-train part of eight recordings, the threshold comes from their validation part, and the test
-is the full ninth recording. Each attack type is in one recording only, so this is a test on an
-attack type that the model did not see. "Credible" is the credibility check of report section 3.6
-with the alert rule 1 of 1, on the snapshots in time order.
-
-| Recording left out | Recall, same-recording test | Recall, left out | False positive rate, left out | ROC-AUC | First alert after | Credible |
-|---|---|---|---|---|---|---|
-| ARP MitM | 87.5% | 64.2% | 0.00% | 0.991 | 0.05 s | yes |
-| SSL Renegotiation | 44.1% | 56.5% | 0.16% | 0.968 | 0.0006 s | yes |
-| OS Scan | 99.9% | 50.0% | 0.01% | 1.000 | 23.3 s | yes |
-| SYN DoS | 100.0% | 45.0% | 0.01% | 1.000 | 0 s | yes |
-| Fuzzing | 100.0% | 1.2% | 0.00% | 0.993 | 0 s | yes |
-| Active Wiretap | 94.6% | 76.4% | 11.99% | 0.872 | 0.29 s | no |
-| Mirai | 0.0% | 15.5% | 9.34% | 0.621 | 1.44 s | no |
-| SSDP Flood | 100.0% | 2.6% | 0.00% | 0.697 | 14.2 s | no |
-| Video Injection | 0.0% | 0.0% | 7.58% | 0.813 | 0.57 s | no |
-
-- **The model recognises the attacks that it trained on. It does not detect most new attack
-  types.** The recall of 97.5% is for later flows of known recordings.
-- The two recall columns do not have the same denominator: the first is the test part of the
-  recording, the second is the full recording.
-- Fuzzing passes the credibility check with a recall of 1.2%, so it is not a useful detection.
-- For OS Scan, SYN DoS, ARP MitM, and Fuzzing the ROC-AUC is above 0.99 but the recall is
-  much lower: the threshold from the other eight recordings is too high for the new one.
-- The placebo test accepts 1 of 54 false attack starts (Video Injection).
-
-**3. Timing test** (`results/flow_clock_auc.csv`). This is the clock test of report section 4.3 on
-the 63 flow features: benign snapshots before the attack, label 1 for the last 15% in time
-order, training on eight recordings, ROC-AUC on the ninth.
-
-| Recording | Clock strength | Gate (< 0.65) |
-|---|---|---|
-| Active Wiretap | 0.984 | fail |
-| SYN DoS | 0.893 | fail |
-| ARP MitM | 0.892 | fail |
-| SSL Renegotiation | 0.755 | fail |
-| SSDP Flood | 0.745 | fail |
-| OS Scan | 0.668 | fail |
-| Fuzzing | 0.632 | pass |
-| Mirai | 0.585 | pass |
-| Video Injection | 0.544 | pass |
-
-- **The flow features also show the position in the recording**, in 6 of 9 recordings. The
-  most important feature is `flow_duration_ns` in each fold (importance 0.25 to 0.38), then
-  `packet_count` and `bytes_forward`: a flow that continues for the full recording becomes
-  longer.
-- **The alerts of the leave-one-out models do not follow this signal in 8 of 9 recordings.**
-  The alert rate on benign snapshots before the attack is almost the same in the first 85%
-  and in the last 15% (for example Active Wiretap 13.6% and 14.8%, Mirai 11.5% and 11.6%).
-  The exception is Video Injection: 0.4% and 29.1%.
-- This is not a time-matched training. The effect of the timing signal on the model in
-  `models/flow_gbt/`, which trains on all nine recordings, was not measured.
 
 ### Repository layout
 
@@ -480,16 +364,16 @@ The project has two aims:
 The two aims work against each other. A sensitive detector detects more, but it also
 alerts on normal traffic. The project measures the two together.
 
-The project also measures the detection delay: the number of packets between the first
-malicious packet and the first alert. The delay is not a response time: the project did
-not measure how quickly the software processes a packet, or how quickly a person can act on
-an alert.
+The project also measures how early an alert comes: the number of packets of a flow before
+its first alert, and the time from the first malicious flow snapshot to the first alert. This
+is not a response time: the project did not measure how quickly a person can act on an alert.
 
 ### 2. The dataset
 
 The Kitsune dataset has nine recordings of network traffic. Each recording has one attack
-type. Each packet has 115 features, which are statistics of the recent traffic, and a label:
-benign or malicious.
+type. Each packet has a label: benign or malicious. The dataset has two forms: the PCAP files
+(4.2 GB), and CSV files with 115 features for each packet (59.7 GB), which are statistics of
+the recent traffic. The flow model uses the PCAP files.
 
 | Recording | Packets | First malicious packet | Malicious packets |
 |---|---|---|---|
@@ -512,8 +396,9 @@ Three properties of the dataset control the design of the project:
   shorter.
 - **The classes are far from balanced.** The malicious part is from 0.25% to 84%. Accuracy
   is thus not a useful measure.
-- **The files have no time values.** The project uses the position of a packet in its
-  recording as the time. All delays are in packets, not seconds.
+- **Each attack type is in one recording only.** A test on a recording that the model did
+  not see is thus also a test on an attack type that the model did not see.
+- **The PCAP files have the time of each packet. The feature files have no time values.**
 
 ### 3. The method
 
@@ -524,7 +409,251 @@ agree only by row position. The conversion thus gives each packet its position a
 the label on that position. It stops with an error if the number of feature rows and the
 number of labels are different.
 
-#### 3.2 The baseline model
+For the flow model, a Python extractor (`dpkt`) reads the PCAP file and the label file of
+each recording and writes the flow snapshots to Parquet: 1,192,117 snapshots from the nine
+recordings.
+
+#### 3.2 The flow model
+
+The flow model and its training method come from the `evil_gbt_flow_model` branch
+(Naxodile), in `src/foxtrack/flow_extract.py` and `src/foxtrack/flow.py`.
+
+1. **Flows.** The extractor reads the packets in order and groups them into flows. A TCP or
+   UDP flow is the pair of endpoints (address and port) and the protocol, in both directions.
+   ICMP flows also use the type, code, and identifier. A packet that is not IP makes a
+   layer-2 flow of the two MAC addresses and the EtherType. A flow ends at a TCP RST, or when
+   both sides sent a FIN.
+2. **Snapshots.** A flow gives a snapshot (one row) after 1, 3, 5, 10, 20, and 50 packets,
+   then after each 100 packets, after each 5 seconds of the flow, and when the flow ends. A
+   model can thus decide early in a flow, before the flow ends.
+3. **Features.** Each snapshot has 63 features (`flow_feature_schema.json`, version 2):
+   packet and byte counts in each direction, duration, packets per second, TCP flag counts
+   and the handshake, protocol and port class, TTL, and statistics of the sizes, payloads,
+   and times between packets. The statistics and the payload inspection (application
+   protocol, HTTP method, TLS version, DNS query type, entropy, printable fraction) use the
+   first 8 packets of the flow, and at most 512 payload bytes of each packet. The features
+   contain no IP or MAC address and no clock time.
+4. **Label.** A snapshot is malicious if at least half of the packets of the flow up to
+   that snapshot have the label 1 in the Kitsune label file (`tau = 0.5`).
+5. **Split.** For each recording and each class (a flow is malicious if any snapshot is
+   malicious), the flows are put in order of their first packet. The first 70% of the flows
+   are training, the next 15% validation, and the last 15% test. All snapshots of one flow
+   are in one part, and the test flows come after the training flows in time.
+6. **Model.** Spark MLlib `GBTClassifier`: 30 trees, depth 5, step size 0.1, subsampling
+   rate 0.8, 64 bins, seed 7, logistic loss. Each class gets the weight
+   total / (2 × class count), so benign and malicious snapshots have the same total weight.
+7. **Threshold.** The lowest score at which at most 0.1% of the benign validation
+   snapshots have an alert (`--target-fpr`, default 0.001).
+8. **Evaluation.** Precision, recall, and false positive rate at this threshold, and ROC-AUC
+   and PR-AUC, on the test part. `scripts/export_flow_model.py` adds the test results of
+   each recording.
+9. **Record.** The output folder has the Spark pipeline, `metadata.json` (threshold,
+   metrics, feature schema hash, MLflow run ID), and a copy of the feature schema. MLflow
+   records the parameters and the test metrics in the experiment `flow_gbt`.
+
+#### 3.3 Measures and checks
+
+- **Recall:** the part of the malicious flow snapshots that have an alert.
+- **False positive rate:** the part of the benign flow snapshots that have an alert.
+- **Packets to the first alert:** for a malicious flow, the number of packets of the flow at
+  its first snapshot with an alert.
+- **Delay:** the time from the first malicious snapshot of a recording to the first alert.
+- **Credibility check:** an alert after the attack start counts only if the model alerts at
+  least 5 times more frequently on malicious snapshots than on benign snapshots before the
+  attack, and if false alarms would explain an alert that early in at most 5% of cases
+  (section A.5). A **placebo test** runs the same check at false "attack starts" in benign
+  traffic.
+- **Leave one recording out:** the same model trains on eight recordings, and the test is
+  the ninth.
+- **Timing test:** each attack comes late in its recording. A model can thus get a good
+  result if its features show the position in the recording, with no knowledge of the
+  attack. The test trains a model to tell early benign snapshots from late ones.
+
+`scripts/flow_checks.py` runs the checks of sections 4.2 to 4.4 (2026-12-01, in a cloud
+session; method and run times in `results/RUNS.md`). The checks of sections 4.3 and 4.4
+train a GBT with the settings of the flow model again. They do not use `models/flow_gbt/`.
+
+### 4. Results
+
+#### 4.1 Test on later flows of the same recordings
+
+Test results (the last 15% of the flows of each recording, by start time):
+
+| Recording | Test snapshots | Malicious | Recall | False positive rate | ROC-AUC |
+|---|---|---|---|---|---|
+| SSDP Flood | 104,760 | 104,673 | 100.0% | 0.00% | 1.000 |
+| OS Scan | 19,680 | 19,678 | 99.9% | 0.00% | 1.000 |
+| Mirai | 7,560 | 2,706 | 0.0% | 0.35% | 0.601 |
+| Active Wiretap | 999 | 926 | 94.6% | 8.22% | 0.967 |
+| SSL Renegotiation | 980 | 929 | 44.1% | 0.00% | 0.976 |
+| Fuzzing | 286 | 270 | 100.0% | 0.00% | 1.000 |
+| SYN DoS | 264 | 175 | 100.0% | 0.00% | 1.000 |
+| ARP MitM | 88 | 16 | 87.5% | 0.00% | 0.981 |
+| Video Injection | 80 | 2 | 0.0% | 0.00% | 0.795 |
+
+- **The overall numbers are mostly SSDP Flood and OS Scan.** All test snapshots together give
+  ROC-AUC 0.990 and recall 97.5%, but Mirai has 0% recall, SSL Renegotiation 44%, and Video
+  Injection 0% (2 malicious test snapshots).
+- **The test is on the same nine networks and attacks as the training**, in later flows. It
+  does not show how the model works on a new network. Section 4.3 tests a recording that the
+  model did not see.
+- **A Kitsune capture is not a fair demo input.** Most of it was training data. For example,
+  the full Mirai capture gives 57.8% recall and 76 false alarms before the attack.
+- The time-ordered split puts few snapshots in some test parts (80 for Video Injection), so
+  these results are uncertain.
+
+#### 4.2 Packets to the first alert
+
+Table: `results/flow_packets_to_alert.csv`. The test part has
+22,080 malicious flows. The model in `models/flow_gbt/` gives an alert for 20,126 of them
+(91%), and for 20,111 of these at the first snapshot (after one packet). Mirai has no alert
+for its 1,942 malicious test flows. Active Wiretap has an alert for 6 of 9, with a median of
+20 packets. 16 of 3,204 benign test flows have an alert, all in Mirai.
+
+#### 4.3 Leave one recording out
+
+Table: `results/flow_leave_one_out.csv`. The model trains on the
+train part of eight recordings, the threshold comes from their validation part, and the test
+is the full ninth recording. Each attack type is in one recording only, so this is a test on an
+attack type that the model did not see. "Credible" is the credibility check of section A.5
+with the alert rule 1 of 1, on the snapshots in time order.
+
+| Recording left out | Recall, same-recording test | Recall, left out | False positive rate, left out | ROC-AUC | First alert after | Credible |
+|---|---|---|---|---|---|---|
+| ARP MitM | 87.5% | 64.2% | 0.00% | 0.991 | 0.05 s | yes |
+| SSL Renegotiation | 44.1% | 56.5% | 0.16% | 0.968 | 0.0006 s | yes |
+| OS Scan | 99.9% | 50.0% | 0.01% | 1.000 | 23.3 s | yes |
+| SYN DoS | 100.0% | 45.0% | 0.01% | 1.000 | 0 s | yes |
+| Fuzzing | 100.0% | 1.2% | 0.00% | 0.993 | 0 s | yes |
+| Active Wiretap | 94.6% | 76.4% | 11.99% | 0.872 | 0.29 s | no |
+| Mirai | 0.0% | 15.5% | 9.34% | 0.621 | 1.44 s | no |
+| SSDP Flood | 100.0% | 2.6% | 0.00% | 0.697 | 14.2 s | no |
+| Video Injection | 0.0% | 0.0% | 7.58% | 0.813 | 0.57 s | no |
+
+- **The model recognises the attacks that it trained on. It does not detect most new attack
+  types.** The recall of 97.5% is for later flows of known recordings.
+- The two recall columns do not have the same denominator: the first is the test part of the
+  recording, the second is the full recording.
+- Fuzzing passes the credibility check with a recall of 1.2%, so it is not a useful detection.
+- For OS Scan, SYN DoS, ARP MitM, and Fuzzing the ROC-AUC is above 0.99 but the recall is
+  much lower: the threshold from the other eight recordings is too high for the new one.
+- The placebo test accepts 1 of 54 false attack starts (Video Injection).
+
+#### 4.4 Timing test
+
+Table: `results/flow_clock_auc.csv`. This is the clock test of section A.8 on
+the 63 flow features: benign snapshots before the attack, label 1 for the last 15% in time
+order, training on eight recordings, ROC-AUC on the ninth.
+
+| Recording | Clock strength | Gate (< 0.65) |
+|---|---|---|
+| Active Wiretap | 0.984 | fail |
+| SYN DoS | 0.893 | fail |
+| ARP MitM | 0.892 | fail |
+| SSL Renegotiation | 0.755 | fail |
+| SSDP Flood | 0.745 | fail |
+| OS Scan | 0.668 | fail |
+| Fuzzing | 0.632 | pass |
+| Mirai | 0.585 | pass |
+| Video Injection | 0.544 | pass |
+
+- **The flow features also show the position in the recording**, in 6 of 9 recordings. The
+  most important feature is `flow_duration_ns` in each fold (importance 0.25 to 0.38), then
+  `packet_count` and `bytes_forward`: a flow that continues for the full recording becomes
+  longer.
+- **The alerts of the leave-one-out models do not follow this signal in 8 of 9 recordings.**
+  The alert rate on benign snapshots before the attack is almost the same in the first 85%
+  and in the last 15% (for example Active Wiretap 13.6% and 14.8%, Mirai 11.5% and 11.6%).
+  The exception is Video Injection: 0.4% and 29.1%.
+- This is not a time-matched training. The effect of the timing signal on the model in
+  `models/flow_gbt/`, which trains on all nine recordings, was not measured.
+
+### 5. Limits
+
+- **The model does not detect most attack types that it did not train on** (section 4.3).
+  Each attack type is in one recording, so the model has one example of each.
+- **Mirai is not detected in the test part** (0% recall), and the full Mirai capture gives
+  76 false alarms before the attack.
+- **The flow features show the position in the recording** for six of nine recordings
+  (section 4.4). The effect on the model in `models/flow_gbt/` was not measured, and no
+  time-matched training was done for the flow model.
+- **The checks of sections 4.3 and 4.4 train the model again.** They test the method, not
+  the model file that the service uses.
+- **Some test parts are small** (80 snapshots for Video Injection), so those results are
+  uncertain.
+- **The labels mark time periods more than single packets.** A measured delay is only as
+  exact as the label of the attack start.
+- **The data comes from two small lab networks.** No test was done on a different network.
+- **Recorded files only.** The service scores an uploaded capture. It does not capture live
+  traffic.
+
+### 6. Is it ready for production?
+
+No. The project is a proof of concept. It shows that a flow model can recognise known attack
+types at the first packet of a flow, measures what it does on a recording that it did not
+see, and identifies what blocks production use.
+
+A production system would need:
+
+1. More recordings of each attack type, so that the model does not learn one example.
+2. Tests on other networks, and on attacks that come at any time in a recording.
+3. A limit on the features that show the position in the recording, such as the flow
+   duration.
+4. A threshold for each network, and a lower false alarm rate.
+5. Live capture.
+
+### 7. Conclusions
+
+1. **The flow model is strong on attacks that it knows.** It finds 97.5% of the malicious
+   snapshots of known recordings, and its alert comes at the first packet of a flow.
+2. **It is not yet a detector of new attacks.** On a recording that it did not see, it gives
+   a credible alert for five of nine attacks and finds 0% to 76% of the malicious snapshots.
+3. **One good test result is not sufficient.** A model must be tested on traffic that it did
+   not see, and the time and the cause of its alerts must be examined.
+
+### 8. Records
+
+- `results/RUNS.md` lists each Kaggle run: the notebook version, the code version, the run
+  time, the log, and the corrections that later results made.
+- `results/logs/` has a copy of the Kaggle log of each run.
+- `results/mlflow/` also has the MLflow records of the confound test (three files) and of
+  the settings test.
+- `results/mlflow/baseline/` has the MLflow record of the final baseline run: the database,
+  the model file of each run, and a CSV summary. The service can load its models from it
+  (see Quick start, step 4). To open the record in the MLflow page:
+
+```bash
+mlflow ui --backend-store-uri sqlite:///results/mlflow/baseline/mlflow.db
+```
+
+- The score for each packet (335 MB) and the Parquet data stay in the output of the Kaggle
+  notebooks. They are too large for this repository.
+- The repository has no packets of the Kitsune dataset. The dataset has the licence GNU
+  AGPL 3.0 on Kaggle. The repository has the trained models and the result tables, which
+  are calculated from the dataset. To make the figure again, download the
+  score files and run:
+
+```bash
+python scripts/plot_alert_rate_near_onset.py <scores_dir>
+```
+
+### Appendix: earlier work on the 115 packet features
+
+The first version of the project used the 115 features for each packet that come with the
+dataset. This appendix keeps its method and results. The PCA baseline is still in the
+dashboard as a second mode. Two results of this work led to the flow model:
+
+- A PCA baseline, trained on benign traffic only, gives a credible early detection for five
+  of nine attacks (three to five with other settings). It detects Mirai, which the flow
+  model misses.
+- Supervised models on the 115 features looked better, but they had learned the position in
+  the recording, not the attack (section A.8). The cause is most likely an error in the
+  jitter statistics of the dataset, which the project cannot repair. The flow model thus
+  calculates its own features from the PCAP files.
+
+In this appendix, delays are in packets, because the feature files have no time values.
+
+#### A.1 The baseline model
 
 The baseline learns only from benign traffic. It needs no examples of attacks. This
 approach follows the Kitsune paper, which also learns from the benign start of each
@@ -542,7 +671,7 @@ The score of a packet is its PCA reconstruction error: the part of the packet th
 model of normal traffic cannot rebuild. Traffic that does not look like the training
 traffic gets a high score.
 
-#### 3.3 The supervised models
+#### A.2 The supervised models
 
 Logistic regression and gradient-boosted trees (Spark MLlib) learn from labelled packets.
 Each recording has only one attack start. A model that trains and tests on the same
@@ -553,7 +682,7 @@ did not see.
 The training data is a random sample: at most 100,000 benign and 100,000 malicious packets
 from each recording.
 
-#### 3.4 Alert rules
+#### A.3 Alert rules
 
 | Rule | An alert occurs when |
 |---|---|
@@ -563,7 +692,7 @@ from each recording.
 
 All rules use only past packets, so they can run on live traffic.
 
-#### 3.5 Measures
+#### A.4 Measures
 
 - **Detection delay:** the number of packets from the first malicious packet to the first
   alert.
@@ -575,7 +704,7 @@ All rules use only past packets, so they can run on live traffic.
   not prove a zero rate. The report gives the largest rate that agrees with the data, with
   95% confidence.
 
-#### 3.6 The credibility check
+#### A.5 The credibility check
 
 A detector that gives false alarms also gives an "alert" soon after each attack start, by
 chance. A delay is thus counted only if two checks pass:
@@ -589,9 +718,7 @@ A **placebo test** examines the check itself. The same evaluation runs at false 
 starts" inside benign traffic, where no attack is. The check must accept almost none of
 them.
 
-### 4. Results
-
-#### 4.1 Baseline: early detection
+#### A.6 Baseline: early detection
 
 One setting for all attacks: a target false positive rate of 0.0001. The table shows two
 alert rules.
@@ -622,7 +749,7 @@ Delays are in packets. A delay in bold passed the credibility check.
 - The baseline detects the attacks that add much new traffic (scans, floods, the botnet).
   It does not detect the attacks that change the traffic only a little.
 
-#### 4.2 Ranking quality of all models
+#### A.7 Ranking quality of all models
 
 ROC-AUC on the test range of each recording. A value of 0.5 is chance. A value much less
 than 0.5 shows that the model ranks benign packets above malicious packets.
@@ -647,7 +774,7 @@ than 0.5 shows that the model ranks benign packets above malicious packets.
   a ROC-AUC of 0.934, but at a strict threshold it detects no malicious packets. This is
   why the project reports the delay and the false alarm events, and not only the ROC-AUC.
 
-#### 4.3 The supervised models and the time in the recording
+#### A.8 The supervised models and the time in the recording
 
 The standard trees have a ROC-AUC of 0.980 for ARP MitM. The figure below shows that this
 number is not what it seems.
@@ -778,7 +905,7 @@ not show it. The risk is known in security research: Arp et al. (2022) list spur
 correlations, where a model learns a property of the dataset that is not related to the
 security task, as a common fault of machine learning in security.
 
-#### 4.4 Checks of the evaluation
+#### A.9 Checks of the evaluation
 
 - **Placebo test.** The credibility check ran at 648 false attack starts in benign traffic.
   It accepted 5 of them (0.8%). The check permits a chance result in at most 5% of cases.
@@ -793,7 +920,7 @@ security task, as a common fault of machine learning in security.
   the exported models. The largest relative difference from the Spark scores is less than
   1e-10, and the delays in the replay are equal to the delays of the full run.
 
-#### 4.5 Test of other settings
+#### A.10 Test of other settings
 
 The results above use two choices: the benign period is divided 70% / 15% / 15%, and the
 moving mean uses the last 100 packets. Notebook 05 trained the baseline again with a
@@ -837,7 +964,7 @@ mean of 100:
   count is four or five. The exact delay of an attack depends on the benign traffic that
   sets the threshold.
 
-#### 4.6 Test of sequential alert rules
+#### A.11 Test of sequential alert rules
 
 Two alert rules were tested to make the alerts come earlier (`src/foxtrack/metrics.py`):
 
@@ -897,7 +1024,7 @@ The short rules work better on this data because they forget a benign burst afte
 packets. The service and the notebooks do not use the new rules. The code stays in
 `metrics.py`, with tests, for tests on other data.
 
-#### 4.7 Test of feature sets without the clock
+#### A.12 Test of feature sets without the clock
 
 The baseline was trained again without the clock features, with
 `scripts/analysis/feature_sets.py` (NumPy, the same training as notebook 02). With all
@@ -949,7 +1076,7 @@ feature files have no packet times, but the Kitsune dataset on Kaggle also has t
 of each recording (4.2 GB in total). Such a feature can thus be calculated from the PCAP
 files. This project did not do it.
 
-#### 4.8 Trees without the jitter features
+#### A.13 Trees without the jitter features
 
 Notebook 06 ran again with the raw features without f65 to f79 (100 features;
 `FEATURE_MODE = "raw"`, `DROP_JITTER = True`; runs 19 to 21).
@@ -993,7 +1120,7 @@ rate. These statistics also need a long time to settle after the recording start
   a credible delay (31 packets, the same as the baseline). The trees do not detect Mirai.
 - In the five recordings that fail the gate, the tree results can still come from the clock.
 
-#### 4.9 Trees without the jitter and the slowest statistics
+#### A.14 Trees without the jitter and the slowest statistics
 
 Notebook 06 ran again without the jitter features and without the 23 statistics with the
 decay rate 0.01: f12 to f14, f27 to f29, f58 to f64, f77 to f79, and f108 to f114 (80
@@ -1027,13 +1154,13 @@ features; `DROP_SLOW = True`; runs 22 to 24).
   baseline detects 3 of 9 attacks with each main rule (115 features: 5 and 4). It loses
   Active Wiretap and ARP MitM (`results/feature_sets.csv`, set `no_jitter_no_slow`).
 
-**Conclusion of sections 4.3 and 4.7 to 4.9.** The features that carry the clock also
+**Conclusion of sections A.8 and A.12 to A.14.** The features that carry the clock also
 carry a large part of the attack signal: they are the long-memory statistics. When the
 clock is removed, the trees become trustworthy, but they lose their early detections. For
 early detection on this dataset, the PCA baseline with all 115 features stays the best
 method. It sees no labels, so the clock cannot give it a false detection.
 
-### 5. Limits
+#### A.15 Limits of the earlier work
 
 - **The labels mark time periods more than single packets.** Three attack starts are round
   numbers (packet 1,300,000 or 1,300,005). In Mirai, each packet after the start has the
@@ -1049,7 +1176,7 @@ method. It sees no labels, so the clock cannot give it a false detection.
   PCA is a simple model.
 - **The benign traffic changes with time.** The measured false alarm rate is more than the
   target in most recordings. In Active Wiretap the change is large. The threshold thus
-  depends on the benign packets that set it, and so does the delay (section 4.5).
+  depends on the benign packets that set it, and so does the delay (section A.10).
 - **The data comes from two small lab networks.** A model that is trained on one network
   does not transfer to a different one.
 - **The credibility check assumes that false alarm events occur at a constant rate.** It is
@@ -1058,28 +1185,14 @@ method. It sees no labels, so the clock cannot give it a false detection.
   period are possibly affected by the attack.
 - **The dataset gives no feature names.** The order of the features is an inference
   from the Kitsune feature order. With this order, the strongest clock features are jitter
-  statistics that keep a start value of about 1.5e9 seconds (section 4.3). The project did
+  statistics that keep a start value of about 1.5e9 seconds (section A.8). The project did
   not determine what the other clock features measure.
 - **The clock is not fully removed.** Relative features remove it in one more recording
-  (section 4.3). Without the jitter features, four of nine recordings pass the clock gate
-  (section 4.8); without the slowest statistics too, six of nine (section 4.9). But then
+  (section A.8). Without the jitter features, four of nine recordings pass the clock gate
+  (section A.13); without the slowest statistics too, six of nine (section A.14). But then
   the trees lose their early detections.
 
-### 6. Is it ready for production?
-
-No. The project is a proof of concept. It measures early detection honestly, shows which
-attack types a simple model can detect, and identifies what blocks production use.
-
-A production system would need:
-
-1. A much lower false alarm rate, for example with a stronger model and alerts for each
-   device.
-2. A threshold that adjusts when normal traffic changes.
-3. Tests on other networks, and on attacks that come at any time in a recording.
-4. A feature extractor that runs on live traffic. The project uses features that are
-   already calculated.
-
-### 7. Conclusions
+#### A.16 Conclusions of the earlier work
 
 1. **A model of normal traffic is the trustworthy method for early detection on this
    dataset.** It detects five of nine attacks with zero false alarm events in the main
@@ -1090,32 +1203,6 @@ A production system would need:
 3. **Good supervised results on this type of dataset need a check for the time in the
    recording.** Without the check, two of the best supervised numbers in this project
    would be wrong.
-
-### 8. Records
-
-- `results/RUNS.md` lists each Kaggle run: the notebook version, the code version, the run
-  time, the log, and the corrections that later results made.
-- `results/logs/` has a copy of the Kaggle log of each run.
-- `results/mlflow/` also has the MLflow records of the confound test (three files) and of
-  the settings test.
-- `results/mlflow/baseline/` has the MLflow record of the final baseline run: the database,
-  the model file of each run, and a CSV summary. The service can load its models from it
-  (see Quick start, step 3). To open the record in the MLflow page:
-
-```bash
-mlflow ui --backend-store-uri sqlite:///results/mlflow/baseline/mlflow.db
-```
-
-- The score for each packet (335 MB) and the Parquet data stay in the output of the Kaggle
-  notebooks. They are too large for this repository.
-- The repository has no packets of the Kitsune dataset. The dataset has the licence GNU
-  AGPL 3.0 on Kaggle. The repository has the trained models and the result tables, which
-  are calculated from the dataset. To make the figure again, download the
-  score files and run:
-
-```bash
-python scripts/plot_alert_rate_near_onset.py <scores_dir>
-```
 
 ### References
 

@@ -189,8 +189,7 @@ Kaggle, with the code of the merged `evil_gbt_flow_model` branch (commit 85efb7a
   `python scripts/export_flow_model.py <train_output> <flow_parquet>`.
 - **Check:** the NumPy model and Spark give the same probability for all 1,192,117 snapshots
   (largest difference 1.7e-16).
-- **Result:** `results/flow_gbt_test_by_recording.csv` and README section "The trained flow
-  model and PCAP upload".
+- **Result:** `results/flow_gbt_test_by_recording.csv` and README section 4.1.
 
 ### Checks on the flow model
 
@@ -204,7 +203,7 @@ flow snapshots of the nine PCAP files (`foxtrack.flow extract`, 1,192,117 snapsh
   `results/flow_gbt_test_by_recording.csv`.
 - **Run times:** `base` about 1 min, `clock` about 4 min (9 folds), `loro` about 9 min (9 folds).
 - **Results:** `results/flow_packets_to_alert.csv`, `results/flow_clock_auc.csv`,
-  `results/flow_leave_one_out.csv`. README section "Checks on the flow model".
+  `results/flow_leave_one_out.csv`. README sections 4.2 to 4.4.
 - **No MLflow record** was made for these runs.
 
 ## Corrections
