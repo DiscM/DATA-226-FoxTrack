@@ -449,7 +449,11 @@ function showUpload(r) {
     tile("Packets", fmt(r.packets), "in " + secs(r.duration_s)),
     tile("Flow snapshots", fmt(r.snapshots), fmt(r.flows) + " flows"),
     tile("Snapshots with an alert", fmt(r.alerts), fmt(r.flows_with_alert) + " flows"),
-    tile("First alert", secs(r.first_alert_s), "from the start of the capture"),
+    tile("First alert", secs(r.first_alert_s), r.first_alert_s === null ? "" :
+      r.alerts_after_first + " more alerts in the next " + r.sustained_rule.window_s + " s" +
+      (r.alerts_after_first + 1 < r.sustained_rule.alerts ? ": isolated, possibly a false alarm" : "")),
+    tile("First sustained alert", secs(r.first_sustained_alert_s),
+      "the first alert with " + r.sustained_rule.alerts + " or more alerts in the " + r.sustained_rule.window_s + " s after it"),
   ];
   if (r.labels) {
     const L = r.labels;

@@ -316,9 +316,9 @@ def create_app(models_dir: Path | None = None, demo_dir: Path | None = None, res
             try:
                 result = await run_in_threadpool(score_capture, pcap_path, model, labels_path)
             except (ValueError, RuntimeError) as error:
-                raise HTTPException(422, f"Cannot read the capture: {error}") from error
+                raise HTTPException(422, f"Not a readable PCAP or PCAPNG file: {error}") from error
             except Exception as error:  # a malformed file can fail inside the PCAP parser
-                raise HTTPException(422, f"Cannot read the capture: {type(error).__name__}") from error
+                raise HTTPException(422, f"Not a readable PCAP or PCAPNG file: {type(error).__name__}") from error
             return {"file": pcap.filename, **result}
         finally:
             shutil.rmtree(folder, ignore_errors=True)

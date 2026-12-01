@@ -75,8 +75,8 @@ demo packets for the PCA baseline, the dashboard opens in this mode.) The traine
    snapshot.
 3. Select **Score capture**. The Mirai capture takes about 12 seconds.
 
-The dashboard shows the snapshots with an alert, the first alert, a chart of the highest
-flow score over time, and the 15 flows with the highest score. The service deletes the
+The dashboard shows the snapshots with an alert, the first alert, the first sustained alert
+(see [Use the API](#3-use-the-api)), a chart of the highest flow score over time, and the 15 flows with the highest score. The service deletes the
 uploaded files after the request. The upload limit is 1,024 MB (`FOXTRACK_MAX_UPLOAD_MB`).
 
 The model was trained on the nine Kitsune captures, so a Kitsune capture is not a fair test
@@ -147,9 +147,15 @@ Example: score a capture with the Flow GBT.
 curl -s -F "pcap=@Mirai_pcap.pcap" -F "labels=@mirai_labels.csv" http://127.0.0.1:8000/api/flow-gbt/score | python -c "import sys, json; r = json.load(sys.stdin); print(r['alerts'], r['first_alert_s'], r['labels'])"
 ```
 
-The answer has the counts (`packets`, `snapshots`, `flows`, `alerts`), `first_alert_s`, a
-`timeline` for the chart, `top_flows`, and with labels also `labels` (recall, false alarms,
-delay).
+The answer has the counts (`packets`, `snapshots`, `flows`, `alerts`), `first_alert_s`,
+`first_sustained_alert_s`, a `timeline` for the chart, `top_flows`, and with labels also
+`labels` (recall, false alarms, delay).
+
+The first alert can be one isolated false alarm. For example, in the OS Scan capture the
+first alert is at 0.04 s, but it is the only false alarm; the scan starts at 2,629 s. The
+**first sustained alert** is the first alert with 10 or more alerts in the 60 seconds after
+it. The dashboard shows both, and marks a first alert with fewer than 10 alerts in its
+60 seconds as possibly a false alarm.
 
 ### 4. Use the PCA models of the MLflow record
 

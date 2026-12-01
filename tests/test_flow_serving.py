@@ -84,6 +84,7 @@ def test_score_capture_summary(tmp_path):
     assert result["snapshots"] == 3  # A at packet 1; B at packets 1 and 3
     assert result["alerts"] == 1 and result["flows_with_alert"] == 1
     assert result["first_alert_s"] == 3.0  # B's third packet at 4 s; the first snapshot is at 1 s
+    assert result["alerts_after_first"] == 0 and result["first_sustained_alert_s"] is None
     top = result["top_flows"][0]
     assert top["flow"] == "10.0.0.2:2000 -> 10.0.0.9:80 UDP" and top["alerts"] == 1 and top["packets"] == 3
     L = result["labels"]
@@ -168,3 +169,18 @@ def test_export_reads_a_saved_spark_gbt(tmp_path, metadata_name):
     x[:, PACKET_COUNT] = [1, 3]
     np.testing.assert_allclose(model.margin(x), [-1.0, 1.0])
     assert (tmp_path / "flow_gbt.json").exists()
+
+
+def test_an_isolated_first_alert_is_not_sustained():
+    from foxtrack.flow_serving import alert_onsets
+
+    # One false alarm at 0.04 s, then the attack from 2,629 s (as in the OS Scan capture).
+    out = alert_onsets(np.r_[0.04, 2629 + np.arange(50) * 0.1])
+    assert out == {"first_alert_s": 0.04, "alerts_after_first": 0, "first_sustained_alert_s": 2629.0}
+    assert alert_onsets(np.array([3.0, 1.0, 2.0]))["first_sustained_alert_s"] is None  # too few alerts
+    assert alert_onsets(np.array([]))["first_alert_s"] is None
+
+
+def test_bad_file_message_says_what_is_wrong(upload_client):
+    res = upload_client.post("/api/flow-gbt/score", files={"pcap": ("x.pcap", b"not a capture")})
+    assert res.status_code == 422 and res.json()["detail"].startswith("Not a readable PCAP or PCAPNG file")
