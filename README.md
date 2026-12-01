@@ -677,6 +677,50 @@ the feature extractor, but the same fault also marks new channels. A correct "ne
 feature, calculated from the raw packets, could keep the signal without the clock. The
 dataset has no raw packet times, so this project cannot make it.
 
+#### 4.8 Trees without the jitter features
+
+Notebook 06 ran again with the raw features without f65 to f79 (100 features;
+`FEATURE_MODE = "raw"`, `DROP_JITTER = True`; runs 19 to 21).
+
+**The clock gate passes for 4 of 9 recordings** (raw features: 1 of 9; relative features:
+2 of 9). Clock strength (`results/clock_auc_raw_no_jitter.csv`):
+
+| Attack | All 115 features | Without jitter | Gate |
+|---|---|---|---|
+| ARP MitM | 0.996 | 0.999 | fail |
+| Active Wiretap | 0.982 | 0.974 | fail |
+| Fuzzing | 0.906 | 0.892 | fail |
+| Video Injection | 0.783 | 0.744 | fail |
+| SSDP Flood | 0.857 | 0.677 | fail |
+| OS Scan | 0.902 | **0.626** | pass |
+| SYN DoS | 0.991 | **0.594** | pass |
+| SSL Renegotiation | 0.877 | **0.515** | pass |
+| Mirai | 0.599 | **0.511** | pass |
+
+**The remaining clock is in the slowest decay rate.** 14 of the 15 most important clock
+features (`clock_importance_raw_no_jitter.csv`) are statistics with the decay rate 0.01
+(the longest memory): f108 to f113, f58 to f64, and f12 to f14. Only f9 has a different
+rate. These statistics also need a long time to settle after the recording starts.
+
+**Results in the four recordings with no clock** (target false positive rate 0.0001):
+
+| Attack | ROC-AUC, standard | ROC-AUC, time-matched | Best credible delay | PCA baseline (3 of 5) |
+|---|---|---|---|---|
+| OS Scan | 0.978 | 0.936 | 31 packets (time-matched, 3 of 5, 0 events) | 31 |
+| SSL Renegotiation | 0.973 | 0.625 | none | 4,229 |
+| SYN DoS | 0.921 | 0.893 | none | none |
+| Mirai | 0.275 | 0.188 | none | 613 |
+
+- **The trees find SSL Renegotiation and SYN DoS packets well, but late.** In two
+  recordings with no clock, the ROC-AUC is more than 0.9 with standard training. This is now
+  a trustworthy result. But the first alert comes late. For SYN DoS, the trees with 3 of 5
+  give the first alert after 27,481 packets, with zero false alarm events and 13.6% packet
+  recall. The PCA baseline does not detect SYN DoS. The delay is not credible, so this is
+  detection of a running attack, not early detection.
+- **For early detection, the trees are not better than the PCA baseline.** Only OS Scan has
+  a credible delay (31 packets, the same as the baseline). The trees do not detect Mirai.
+- In the five recordings that fail the gate, the tree results can still come from the clock.
+
 ### 5. Limits
 
 - **The labels mark time periods more than single packets.** Three attack starts are round
@@ -703,9 +747,9 @@ dataset has no raw packet times, so this project cannot make it.
   from the Kitsune feature order. With this order, the strongest clock features are jitter
   statistics that keep a start value of about 1.5e9 seconds (section 4.3). The project did
   not determine what the other clock features measure.
-- **The clock is not removed by relative features.** Notebook 06 removed it in only one
-  more recording (section 4.3). Supervised results on this dataset stay untrustworthy for
-  seven of nine recordings.
+- **The clock is not fully removed.** Relative features remove it in one more recording
+  (section 4.3). Without the jitter features, four of nine recordings pass the clock gate
+  (section 4.8). Supervised results stay untrustworthy for the other five.
 
 ### 6. Is it ready for production?
 
