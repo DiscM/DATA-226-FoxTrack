@@ -1,0 +1,201 @@
+/usr/local/lib/python3.13/dist-packages/nbformat/validator.py:434: MissingIDFieldWarning: Cell is missing an id field, this will become a hard error in future nbformat versions. You may want to use `normalize()` on your notebooks before validations (available since nbformat 5.1.4). Previous versions of nbformat are fixing this issue transparently, and will stop doing so in the future.
+  _validate(nbdict, ref, version, version_minor, relax_add_props)
+0.00s - Debugger warning: It seems that frozen modules are being used, which may
+0.00s - make the debugger miss breakpoints. Please pass -Xfrozen_modules=off
+0.00s - to python to disable frozen modules.
+0.00s - Note: Debugging will proceed. Set PYDEVD_DISABLE_FILE_VALIDATION=1 to disable this validation.
+0.00s - Debugger warning: It seems that frozen modules are being used, which may
+0.00s - make the debugger miss breakpoints. Please pass -Xfrozen_modules=off
+0.00s - to python to disable frozen modules.
+0.00s - Note: Debugging will proceed. Set PYDEVD_DISABLE_FILE_VALIDATION=1 to disable this validation.
+Code version: 887b353 Document the flow GBT training method and add notebook 07 for Kaggle
+Total PCAP size (GB): 4.2
+{'recording': 'active_wiretap', 'packets': 2278689, 'snapshots': 27629, 'flows': 98, 'malicious_snapshots': 9406, 'seconds': 41}
+{'recording': 'arp_mitm', 'packets': 2504267, 'snapshots': 30217, 'flows': 122, 'malicious_snapshots': 134, 'seconds': 43}
+{'recording': 'fuzzing', 'packets': 2244139, 'snapshots': 28309, 'flows': 1806, 'malicious_snapshots': 1795, 'seconds': 39}
+{'recording': 'mirai_botnet', 'packets': 764137, 'snapshots': 104063, 'flows': 33521, 'malicious_snapshots': 42166, 'seconds': 24}
+{'recording': 'os_scan', 'packets': 1697851, 'snapshots': 148577, 'flows': 65592, 'malicious_snapshots': 131165, 'seconds': 40}
+{'recording': 'ssdp_flood', 'packets': 4077266, 'snapshots': 773851, 'flows': 65747, 'malicious_snapshots': 750321, 'seconds': 169}
+{'recording': 'ssl_renegotiation', 'packets': 2207571, 'snapshots': 20597, 'flows': 788, 'malicious_snapshots': 4049, 'seconds': 33}
+{'recording': 'syn_dos', 'packets': 2771276, 'snapshots': 27387, 'flows': 763, 'malicious_snapshots': 1819, 'seconds': 42}
+{'recording': 'video_injection', 'packets': 2472401, 'snapshots': 31487, 'flows': 73, 'malicious_snapshots': 6, 'seconds': 42}
+### EXTRACTED
+recording,packets,snapshots,flows,malicious_snapshots,seconds
+active_wiretap,2278689,27629,98,9406,41
+arp_mitm,2504267,30217,122,134,43
+fuzzing,2244139,28309,1806,1795,39
+mirai_botnet,764137,104063,33521,42166,24
+os_scan,1697851,148577,65592,131165,40
+ssdp_flood,4077266,773851,65747,750321,169
+ssl_renegotiation,2207571,20597,788,4049,33
+syn_dos,2771276,27387,763,1819,42
+video_injection,2472401,31487,73,6,42
+
+CPU times: user 7min 13s, sys: 10.3 s, total: 7min 23s
+Wall time: 7min 51s
+WARNING: Using incubator modules: jdk.incubator.vector
+WARNING: Using incubator modules: jdk.incubator.vector
+
+WARNING: Using incubator modules: jdk.incubator.vector
+Using Spark's default log4j profile: org/apache/spark/log4j2-defaults.properties
+Setting default log level to "WARN".
+To adjust logging level use sc.setLogLevel(newLevel). For SparkR, use setLogLevel(newLevel).
+Using Spark's default log4j profile: org/apache/spark/log4j2-defaults.properties
+Setting default log level to "WARN".
+To adjust logging level use sc.setLogLevel(newLevel). For SparkR, use setLogLevel(newLevel).
+
+Using Spark's default log4j profile: org/apache/spark/log4j2-defaults.properties
+Setting default log level to "WARN".
+To adjust logging level use sc.setLogLevel(newLevel). For SparkR, use setLogLevel(newLevel).
+26/12/01 19:38:37 WARN NativeCodeLoader: Unable to load native-hadoop library for your platform... using builtin-java classes where applicable
+26/12/01 19:38:37 WARN NativeCodeLoader: Unable to load native-hadoop library for your platform... using builtin-java classes where applicable
+
+26/12/01 19:38:37 WARN NativeCodeLoader: Unable to load native-hadoop library for your platform... using builtin-java classes where applicable
+26/12/01 19:38:50 WARN SparkStringUtils: Truncated the string representation of a plan since it was too large. This behavior can be adjusted by setting 'spark.sql.debug.maxToStringFields'.
+26/12/01 19:38:50 WARN SparkStringUtils: Truncated the string representation of a plan since it was too large. This behavior can be adjusted by setting 'spark.sql.debug.maxToStringFields'.
+
+26/12/01 19:38:50 WARN SparkStringUtils: Truncated the string representation of a plan since it was too large. This behavior can be adjusted by setting 'spark.sql.debug.maxToStringFields'.
+26/12/01 19:41:08 WARN WindowExec: No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+26/12/01 19:41:08 WARN WindowExec: No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+26/12/01 19:41:08 WARN WindowExec: No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+26/12/01 19:41:08 WARN WindowExec: No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+26/12/01 19:41:08 WARN WindowExec: No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+26/12/01 19:41:08 WARN WindowExec: No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+26/12/01 19:41:08 WARN WindowExec: No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+26/12/01 19:41:08 WARN WindowExec: No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+
+26/12/01 19:41:08 WARN WindowExec: No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+26/12/01 19:41:08 WARN WindowExec: No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+26/12/01 19:41:08 WARN WindowExec: No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+26/12/01 19:41:08 WARN WindowExec: No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+26/12/01 19:41:09 WARN WindowExec: No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+26/12/01 19:41:09 WARN WindowExec: No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+26/12/01 19:41:09 WARN WindowExec: No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+26/12/01 19:41:09 WARN WindowExec: No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+26/12/01 19:41:09 WARN WindowExec: No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+26/12/01 19:41:09 WARN WindowExec: No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+26/12/01 19:41:09 WARN WindowExec: No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+26/12/01 19:41:09 WARN WindowExec: No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+
+26/12/01 19:41:09 WARN WindowExec: No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+26/12/01 19:41:09 WARN WindowExec: No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+26/12/01 19:41:09 WARN WindowExec: No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+26/12/01 19:41:09 WARN WindowExec: No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+2026/12/01 19:41:21 INFO mlflow.store.db.utils: Creating initial MLflow database tables...
+
+2026/12/01 19:41:21 INFO mlflow.store.db.utils: Creating initial MLflow database tables...
+2026/12/01 19:41:21 INFO mlflow.store.db.utils: Updating database tables
+
+2026/12/01 19:41:21 INFO mlflow.store.db.utils: Updating database tables
+2026/12/01 19:41:25 INFO mlflow.tracking.fluent: Experiment with name 'flow_gbt' does not exist. Creating a new experiment.
+
+2026/12/01 19:41:25 INFO mlflow.tracking.fluent: Experiment with name 'flow_gbt' does not exist. Creating a new experiment.
+### METADATA
+{
+  "threshold": 0.5211941917756453,
+  "split_rows": {
+    "validation": 140344,
+    "test": 134697,
+    "train": 917076
+  },
+  "validation_metrics": {
+    "fpr": 0.0,
+    "precision": 1.0,
+    "recall": 0.9776192909566235
+  },
+  "test_metrics": {
+    "fpr": 0.004321683577602405,
+    "precision": 0.9998176079681528,
+    "recall": 0.9745236714975846,
+    "roc_auc": 0.9904725933913916,
+    "pr_auc": 0.9996134035542168
+  },
+  "mlflow_run_id": "32b35901ea4e47bda8232325d6c9510d"
+}
+CPU times: user 8.29 s, sys: 928 ms, total: 9.22 s
+Wall time: 2min 54s
+
+Traceback (most recent call last):
+  File "/kaggle/working/repo/scripts/export_flow_model.py", line 80, in <module>
+    main(sys.argv[1:])
+    ~~~~^^^^^^^^^^^^^^
+  File "/kaggle/working/repo/scripts/export_flow_model.py", line 66, in main
+    data = export_spark_gbt(train_dir)
+  File "/kaggle/working/repo/src/foxtrack/flow_serving.py", line 57, in export_spark_gbt
+    params = json.loads((stage / "metadata" / "part-00000").read_text().splitlines()[0])
+                        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/usr/lib/python3.13/pathlib/_local.py", line 546, in read_text
+    return PathBase.read_text(self, encoding, errors, newline)
+           ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.13/pathlib/_abc.py", line 632, in read_text
+    with self.open(mode='r', encoding=encoding, errors=errors, newline=newline) as f:
+         ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.13/pathlib/_local.py", line 537, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/kaggle/working/flow_run/flow-model/spark_model/stages/1_GBTClassifier_ea578e4963b2/metadata/part-00000'
+
+### COMPARE
+,repository,this run,difference
+threshold,0.5211941917756453,0.5211941917756453,0.0
+test_fpr,0.004321683577602405,0.004321683577602405,0.0
+test_precision,0.9998176079681528,0.9998176079681528,0.0
+test_recall,0.9745236714975846,0.9745236714975846,0.0
+test_roc_auc,0.9904725933913915,0.9904725933913916,1.1102230246251565e-16
+test_pr_auc,0.9996134035542169,0.9996134035542168,-1.1102230246251565e-16
+rows_validation,140344.0,140344.0,0.0
+rows_test,134697.0,134697.0,0.0
+rows_train,917076.0,917076.0,0.0
+
+26/12/01 19:41:29 WARN JavaUtils: Attempt to delete using native Unix OS command failed for path = /tmp/artifacts-16c2de33-36e1-4adb-91f8-bbfbb96cefe5. Falling back to Java IO way
+java.io.IOException: Failed to delete: /tmp/artifacts-16c2de33-36e1-4adb-91f8-bbfbb96cefe5
+	at org.apache.spark.network.util.JavaUtils.deleteRecursivelyUsingUnixNative(JavaUtils.java:199)
+	at org.apache.spark.network.util.JavaUtils.deleteRecursively(JavaUtils.java:116)
+	at org.apache.spark.network.util.JavaUtils.deleteRecursively(JavaUtils.java:94)
+	at org.apache.spark.util.SparkFileUtils.deleteRecursively(SparkFileUtils.scala:121)
+	at org.apache.spark.util.SparkFileUtils.deleteRecursively$(SparkFileUtils.scala:120)
+	at org.apache.spark.util.Utils$.deleteRecursively(Utils.scala:1048)
+	at org.apache.spark.util.ShutdownHookManager$.$anonfun$new$4(ShutdownHookManager.scala:70)
+	at org.apache.spark.util.ShutdownHookManager$.$anonfun$new$4$adapted(ShutdownHookManager.scala:67)
+	at scala.collection.ArrayOps$.foreach$extension(ArrayOps.scala:1324)
+	at org.apache.spark.util.ShutdownHookManager$.$anonfun$new$2(ShutdownHookManager.scala:67)
+	at org.apache.spark.util.SparkShutdownHook.run(ShutdownHookManager.scala:231)
+	at org.apache.spark.util.SparkShutdownHookManager.$anonfun$runAll$2(ShutdownHookManager.scala:205)
+	at scala.runtime.java8.JFunction0$mcV$sp.apply(JFunction0$mcV$sp.scala:18)
+	at org.apache.spark.util.Utils$.logUncaughtExceptions(Utils.scala:1937)
+	at org.apache.spark.util.SparkShutdownHookManager.$anonfun$runAll$1(ShutdownHookManager.scala:205)
+	at scala.runtime.java8.JFunction0$mcV$sp.apply(JFunction0$mcV$sp.scala:18)
+	at scala.util.Try$.apply(Try.scala:217)
+	at org.apache.spark.util.SparkShutdownHookManager.runAll(ShutdownHookManager.scala:205)
+	at org.apache.spark.util.SparkShutdownHookManager$$anon$2.run(ShutdownHookManager.scala:184)
+	at java.base/java.util.concurrent.Executors$RunnableAdapter.call(Executors.java:572)
+	at java.base/java.util.concurrent.FutureTask.run(FutureTask.java:317)
+	at java.base/java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1144)
+	at java.base/java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:642)
+	at java.base/java.lang.Thread.run(Thread.java:1583)
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import sys;import papermill as pm;pm.execute_notebook("__notebook__.ipynb","__notebook__.ipynb",progress_bar=False,log_output=True,stdout_file=sys.stdout,stderr_file=sys.stderr,allow_errors=False,timeout=43200)
+                                      ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/dist-packages/papermill/execute.py", line 131, in execute_notebook
+    raise_for_execution_errors(nb, output_path)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/dist-packages/papermill/execute.py", line 251, in raise_for_execution_errors
+    raise error
+papermill.exceptions.PapermillExecutionError: 
+---------------------------------------------------------------------------
+Exception encountered at "In [6]":
+---------------------------------------------------------------------------
+RuntimeError                              Traceback (most recent call last)
+<timed exec> in <module>
+
+RuntimeError: Export failed
+
+/usr/local/lib/python3.13/dist-packages/mistune.py:435: SyntaxWarning: invalid escape sequence '\|'
+  cells[i][c] = re.sub('\\\\\|', '|', cell)
+/usr/local/lib/python3.13/dist-packages/nbconvert/filters/filter_links.py:36: SyntaxWarning: invalid escape sequence '\_'
+  text = re.sub(r'_', '\_', text) # Escape underscores in display text
+[NbConvertApp] Converting notebook __notebook__.ipynb to notebook
+[NbConvertApp] Writing 29536 bytes to __notebook__.ipynb
+[NbConvertApp] Converting notebook __notebook__.ipynb to html
+[NbConvertApp] Writing 319158 bytes to __results__.html
