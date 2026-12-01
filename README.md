@@ -172,6 +172,7 @@ The training runs on Kaggle, because the dataset is already there and a Kaggle N
 | `04_time_confound_test` | Output of notebook 01 | Test if the supervised models learned the time | 27 to 42 minutes |
 | `05_settings_test` | Output of notebook 01 | Train the baseline with other settings | 19 minutes |
 | `06_relative_features` | Output of notebook 01 | Remove the clock from the features, test it, and train the trees again | 3 runs, 49 to 70 min each |
+| `07_flow_gbt` | Dataset `ymirsky/network-attack-dataset-kitsune` (PCAP and label files) | Extract the flow snapshots, train the flow GBT, export it to NumPy | not run yet |
 
 You do not need to run the notebooks to see their results. The folder `notebooks/executed/`
 has each notebook with the output of its Kaggle run. GitHub shows them in the browser.
@@ -210,6 +211,46 @@ python -m foxtrack.flow score --pcap data\raw\unseen.pcap --model-dir data\flow-
 The trained Spark pipeline, feature schema hash, threshold, metrics, and MLflow run ID are
 written to the output directory. The split assigns all snapshots from a flow to one
 partition, reducing leakage between train, validation, and test.
+
+#### Training method of the flow GBT
+
+The flow model and its training method come from the `evil_gbt_flow_model` branch
+(Naxodile), in `src/foxtrack/flow_extract.py` and `src/foxtrack/flow.py`.
+
+1. **Flows.** The extractor reads the packets in order and groups them into flows. A TCP or
+   UDP flow is the pair of endpoints (address and port) and the protocol, in both directions.
+   ICMP flows also use the type, code, and identifier. A packet that is not IP makes a
+   layer-2 flow of the two MAC addresses and the EtherType. A flow ends at a TCP RST, or when
+   both sides sent a FIN.
+2. **Snapshots.** A flow gives a snapshot (one row) after 1, 3, 5, 10, 20, and 50 packets,
+   then after each 100 packets, after each 5 seconds of the flow, and when the flow ends. A
+   model can thus decide early in a flow, before the flow ends.
+3. **Features.** Each snapshot has 63 features (`flow_feature_schema.json`, version 2):
+   packet and byte counts in each direction, duration, packets per second, TCP flag counts
+   and the handshake, protocol and port class, TTL, and statistics of the sizes, payloads,
+   and times between packets. The statistics and the payload inspection (application
+   protocol, HTTP method, TLS version, DNS query type, entropy, printable fraction) use the
+   first 8 packets of the flow, and at most 512 payload bytes of each packet. The features
+   contain no IP or MAC address and no clock time.
+4. **Label.** A snapshot is malicious if at least half of the packets of the flow up to
+   that snapshot have the label 1 in the Kitsune label file (`tau = 0.5`).
+5. **Split.** For each recording and each class (a flow is malicious if any snapshot is
+   malicious), the flows are put in order of their first packet. The first 70% of the flows
+   are training, the next 15% validation, and the last 15% test. All snapshots of one flow
+   are in one part, and the test flows come after the training flows in time.
+6. **Model.** Spark MLlib `GBTClassifier`: 30 trees, depth 5, step size 0.1, subsampling
+   rate 0.8, 64 bins, seed 7, logistic loss. Each class gets the weight
+   total / (2 × class count), so benign and malicious snapshots have the same total weight.
+7. **Threshold.** The lowest score at which at most 0.1% of the benign validation
+   snapshots have an alert (`--target-fpr`, default 0.001).
+8. **Evaluation.** Precision, recall, and false positive rate at this threshold, and ROC-AUC
+   and PR-AUC, on the test part. `scripts/export_flow_model.py` adds the test results of
+   each recording.
+9. **Record.** The output folder has the Spark pipeline, `metadata.json` (threshold,
+   metrics, feature schema hash, MLflow run ID), and a copy of the feature schema. MLflow
+   records the parameters and the test metrics in the experiment `flow_gbt`.
+
+Notebook 07 (`notebooks/07_flow_gbt.ipynb`) runs all of these steps on Kaggle.
 
 The dashboard reads the run's validation and held-out test metrics from `data/flow-model`.
 For another output folder, set `FOXTRACK_FLOW_GBT_DIR` and start the service:
@@ -282,7 +323,7 @@ capture with its labels.
 ### Repository layout
 
 ```
-notebooks/               the six Kaggle notebooks
+notebooks/               the seven Kaggle notebooks
 notebooks/executed/      the same notebooks with the output of their Kaggle runs
 src/foxtrack/etl.py          CSV to Parquet with Spark
 src/foxtrack/split.py        train, calibration, and test ranges
