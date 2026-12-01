@@ -184,3 +184,14 @@ def test_an_isolated_first_alert_is_not_sustained():
 def test_bad_file_message_says_what_is_wrong(upload_client):
     res = upload_client.post("/api/flow-gbt/score", files={"pcap": ("x.pcap", b"not a capture")})
     assert res.status_code == 422 and res.json()["detail"].startswith("Not a readable PCAP or PCAPNG file")
+
+
+def test_label_mismatch_message_names_the_files_not_server_paths(upload_client, tmp_path):
+    pcap = write_capture(tmp_path / "c.pcap").read_bytes()
+    res = upload_client.post("/api/flow-gbt/score", files={"pcap": ("c.pcap", pcap), "labels": ("l.csv", b"0\n1\n")})
+    detail = res.json()["detail"]
+    assert res.status_code == 422 and detail.startswith("The label file 'l.csv' does not fit the capture")
+    assert "foxtrack-upload" not in detail and "/tmp" not in detail and "capture.pcap" not in detail
+    bad_labels = upload_client.post("/api/flow-gbt/score", files={"pcap": ("c.pcap", pcap), "labels": ("l.csv", b"0\n7\n0\n0\n")})
+    assert bad_labels.json()["detail"].startswith("The label file 'l.csv' does not fit the capture")
+    assert "foxtrack-upload" not in bad_labels.json()["detail"]
