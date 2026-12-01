@@ -733,7 +733,9 @@ For the baseline, the clock is less of a problem than for the trees: the baselin
 labels, so it cannot learn "late = attack". The clock in the jitter features is a fault of
 the feature extractor, but the same fault also marks new channels. A correct "new channel"
 feature, calculated from the raw packets, could keep the signal without the clock. The
-dataset has no raw packet times, so this project cannot make it.
+feature files have no packet times, but the Kitsune dataset on Kaggle also has the PCAP file
+of each recording (4.2 GB in total). Such a feature can thus be calculated from the PCAP
+files. This project did not do it.
 
 #### 4.8 Trees without the jitter features
 
@@ -827,7 +829,8 @@ method. It sees no labels, so the clock cannot give it a false detection.
   flood starts 8,307 packets later. A measured delay is only as exact as the label of the
   attack start.
 - **Delays are in packets, not seconds.** The feature files have no time values. The
-  project thus makes no statement about response time.
+  project thus makes no statement about response time. The PCAP files of the dataset have
+  the packet times, so a delay in seconds can be calculated from them.
 - **The false alarm rate is still high for a real network.** A real network carries
   thousands of packets each second.
 - **Four attacks are not detected:** ARP MitM, SYN DoS, Fuzzing, and Video Injection. A
