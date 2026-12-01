@@ -128,6 +128,7 @@ was reported in the project conversation and is not saved as a file, except wher
 | `smooth_test.py` | First test of the moving mean (see Corrections, item 2) | none |
 | `confound_report.py` | Comparison of the standard trees with the two corrections | `supervised_drop_clock.csv`, `supervised_time_matched.csv`, `clock_auc.csv` |
 | `auc_all.py` | ROC-AUC and PR-AUC for each attack and model | `auc_by_attack.csv` |
+| `jitter_clock.py` | Cause of the clock that stays after notebook 06: the jitter features f76 to f79 (report section 4.3) | none |
 | `sequential_rules.py` | CUSUM, adaptive, and adaptive CUSUM rules on the baseline scores (report section 4.6) | `sequential_rules.csv` |
 | `../plot_alert_rate_near_onset.py` | The figure | `reports/figures/alert_rate_near_attack_start.png` |
 

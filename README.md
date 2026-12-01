@@ -466,6 +466,35 @@ strength goes from more than 0.9 to near 0.5 (`tests/test_clock_gate.py`).
   rule. With time-matched training, neither recording has a credible delay. One result in two
   recordings and eight rules can be chance, so it is not a result of the project.
 
+**Cause of the clock that stays: the start value of the jitter statistics.** The three
+most important clock features are f79, f76, and f78. The features f65 to f79 (52% of the
+clock importance) are probably the channel jitter statistics: weight, mean, and variance of
+the time between packets, for five decay rates. The dataset gives no names. This order
+comes from the Kitsune feature order, and the data agrees with it:
+
+- In ARP MitM, f76, f78, and f79 fall smoothly during the whole benign period. f76 falls by
+  a factor of about 10^15, f78 and f79 by a factor of about 77. The fall of f76 is about 10
+  times faster than the fall of f79, which agrees with the decay rates 0.1 and 0.01.
+- The ratio variance / mean (f79 / f78) at the end of the benign period is 1.5e9 in ARP
+  MitM, Active Wiretap, Fuzzing, SSL Renegotiation, and Video Injection. If one very large
+  value J0 is in a statistic, this ratio is J0. 1.5e9 seconds is a Unix timestamp (July
+  2017). The first jitter of each channel is thus probably the full timestamp (the time
+  since 1970), not a time between two packets. This value then decays slowly, so the
+  feature shows the time since the channel started: it is a clock in the feature
+  extractor, not a property of the traffic. Mirai, the recording with no clock, does not
+  have this value (ratio 3e3).
+- The relative transform does not remove this clock for two reasons. First, the scale
+  floor (1% of the spread of the first 50,000 packets) is very large, because the first
+  packets have the largest values. Then the relative value is approximately the raw
+  change divided by a constant. Without the floor, the clock strength of f78 and f79 falls
+  from 0.93 to 0.58 and 0.63. Second, an exponential fall over 15 orders of magnitude is not
+  a slow drift for a fixed baseline. A log before the relative transform gives 0.68 for
+  f76, not 0.996.
+
+The analysis is `scripts/analysis/jitter_clock.py` (single features in ARP MitM, not the
+full clock test). A possible correction is to remove the 15 jitter features, or to use the
+log of the jitter statistics, and then to run the clock gate again.
+
 The results are in `results/supervised_relative_standard.csv` and
 `results/supervised_relative_time_matched.csv` (runs 16 to 18 in `results/RUNS.md`).
 
@@ -620,8 +649,10 @@ packets. The service and the notebooks do not use the new rules. The code stays 
   an approximation.
 - **Time-matched training can also remove a real signal.** Benign packets in the attack
   period are possibly affected by the attack.
-- **The dataset gives no feature names.** The project did not determine what the clock
-  features measure.
+- **The dataset gives no feature names.** The order of the features is an inference
+  from the Kitsune feature order. With this order, the strongest clock features are jitter
+  statistics that keep a start value of about 1.5e9 seconds (section 4.3). The project did
+  not determine what the other clock features measure.
 - **The clock is not removed by relative features.** Notebook 06 removed it in only one
   more recording (section 4.3). Supervised results on this dataset stay untrustworthy for
   seven of nine recordings.
