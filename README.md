@@ -172,7 +172,7 @@ The training runs on Kaggle, because the dataset is already there and a Kaggle N
 | `04_time_confound_test` | Output of notebook 01 | Test if the supervised models learned the time | 27 to 42 minutes |
 | `05_settings_test` | Output of notebook 01 | Train the baseline with other settings | 19 minutes |
 | `06_relative_features` | Output of notebook 01 | Remove the clock from the features, test it, and train the trees again | 3 runs, 49 to 70 min each |
-| `07_flow_gbt` | Dataset `ymirsky/network-attack-dataset-kitsune` (PCAP and label files) | Extract the flow snapshots, train the flow GBT, export it to NumPy | not run yet |
+| `07_flow_gbt` | Dataset `ymirsky/network-attack-dataset-kitsune` (PCAP and label files) | Extract the flow snapshots, train the flow GBT, export it to NumPy | about 11 min |
 
 You do not need to run the notebooks to see their results. The folder `notebooks/executed/`
 has each notebook with the output of its Kaggle run. GitHub shows them in the browser.
@@ -250,7 +250,11 @@ The flow model and its training method come from the `evil_gbt_flow_model` branc
    metrics, feature schema hash, MLflow run ID), and a copy of the feature schema. MLflow
    records the parameters and the test metrics in the experiment `flow_gbt`.
 
-Notebook 07 (`notebooks/07_flow_gbt.ipynb`) runs all of these steps on Kaggle.
+Notebook 07 (`notebooks/07_flow_gbt.ipynb`) runs all of these steps on Kaggle. Its Kaggle run
+(run 26 in `results/RUNS.md`, about 11 minutes) made the same model as the one in
+`models/flow_gbt/`: the 30 trees, the tree weights, and the threshold are exactly equal, and the
+test results of each recording differ by at most 1.1e-16. Kaggle used PySpark 4.0.4, and the
+first training used PySpark 3.5.3.
 
 The dashboard reads the run's validation and held-out test metrics from `data/flow-model`.
 For another output folder, set `FOXTRACK_FLOW_GBT_DIR` and start the service:
