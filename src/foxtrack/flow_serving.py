@@ -54,7 +54,11 @@ def export_spark_gbt(model_dir: str | Path, out_path: str | Path | None = None) 
     if len(stages) != 1:
         raise FileNotFoundError(f"No GBTClassifier stage in {model_dir / 'spark_model'}")
     stage = stages[0]
-    params = json.loads((stage / "metadata" / "part-00000").read_text().splitlines()[0])
+    # Spark 3 writes metadata/part-00000; Spark 4 writes metadata/part-00000-<id>-c000.txt.
+    parts = sorted(p for p in (stage / "metadata").glob("part-*") if not p.name.endswith(".crc"))
+    if not parts:
+        raise FileNotFoundError(f"No metadata file in {stage / 'metadata'}")
+    params = json.loads(parts[0].read_text().splitlines()[0])
     loss = params.get("paramMap", {}).get("lossType", params.get("defaultParamMap", {}).get("lossType"))
     if loss != "logistic":
         raise ValueError(f"Only logistic loss is supported, not {loss}")

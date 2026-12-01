@@ -138,3 +138,33 @@ def test_no_model_file_means_no_upload(tmp_path):
     client = TestClient(app)
     assert client.get("/api/flow-gbt/results").status_code == 404
     assert client.post("/api/flow-gbt/score", files={"pcap": ("c.pcap", b"x")}).status_code == 404
+
+
+@pytest.mark.parametrize("metadata_name", ["part-00000", "part-00000-1234-c000.txt"])  # Spark 3 and Spark 4
+def test_export_reads_a_saved_spark_gbt(tmp_path, metadata_name):
+    import pandas as pd
+
+    from foxtrack.flow_serving import export_spark_gbt
+
+    stage = tmp_path / "spark_model" / "stages" / "1_GBTClassifier_abc"
+    for d in ("metadata", "data", "treesMetadata"):
+        (stage / d).mkdir(parents=True)
+    (stage / "metadata" / metadata_name).write_text(json.dumps({"paramMap": {}, "defaultParamMap": {"lossType": "logistic"}}))
+    (stage / "metadata" / ".part-00000.crc").write_text("x")
+
+    def node(i, prediction, left=-1, right=-1, feature=0, threshold=0.0):
+        return {"treeID": 0, "nodeData": {"id": i, "prediction": prediction, "leftChild": left, "rightChild": right,
+                                          "split": {"featureIndex": feature, "leftCategoriesOrThreshold": [threshold],
+                                                    "numCategories": -1}}}
+    nodes = [node(0, 0.0, 1, 2, PACKET_COUNT, 2.5), node(1, -1.0), node(2, 1.0)]
+    pd.DataFrame(nodes).to_parquet(stage / "data" / "part-00000.parquet")
+    pd.DataFrame({"treeID": [0], "metadata": ["{}"], "weights": [1.0]}).to_parquet(stage / "treesMetadata" / "p.parquet")
+    (tmp_path / "metadata.json").write_text(json.dumps({
+        "schema_version": load_feature_schema()["version"], "feature_schema_hash": "h", "feature_names": feature_names(),
+        "threshold": 0.5, "target_validation_fpr": 0.001, "split_rows": {}, "validation_metrics": {}, "test_metrics": {}}))
+
+    model = FlowGbtModel(export_spark_gbt(tmp_path))
+    x = np.zeros((2, len(feature_names())))
+    x[:, PACKET_COUNT] = [1, 3]
+    np.testing.assert_allclose(model.margin(x), [-1.0, 1.0])
+    assert (tmp_path / "flow_gbt.json").exists()
