@@ -67,6 +67,8 @@ dataset `ymirsky/network-attack-dataset-kitsune` (notebook 01) or the output of 
 | 22 | `foxtrack-06-no-slow-clock` (`VARIANT = "clock"`, raw, no jitter, no slow) | 1 | 978fea6 | 2026-12-01, between 18:08 and 18:10 | 20 min 54 s | `06_no_slow_clock_v1.log` | `clock_auc_raw_no_jitter_no_slow.csv`, `clock_importance_raw_no_jitter_no_slow.csv` |
 | 23 | `foxtrack-06-no-slow-standard` (`VARIANT = "standard"`, raw, no jitter, no slow) | 1 | 978fea6 | 2026-12-01, between 18:22 and 18:24 | 33 min 33 s | `06_no_slow_standard_v1.log` | `supervised_raw_no_jitter_no_slow_standard.csv` |
 | 24 | `foxtrack-06-no-slow-time-matched` (`VARIANT = "time_matched"`, raw, no jitter, no slow) | 1 | 978fea6 | 2026-12-01, between 18:12 and 18:14 | 24 min 35 s | `06_no_slow_time_matched_v1.log` | `supervised_raw_no_jitter_no_slow_time_matched.csv` |
+| 25 | `foxtrack-07-flow-gbt` | 1 | 887b353 | 2026-12-01, about 19:41 | 12 min (extraction 7 min 51 s, training 2 min 54 s) | `07_flow_gbt_v1_export_failed.log` | none: the export step failed |
+| 26 | `foxtrack-07-flow-gbt` | 2 | 964ec58 | 2026-12-01, about 19:55 | 11 min 12 s (extraction 7 min 4 s, training 2 min 48 s, export 30.6 s) | `07_flow_gbt_v2.log` | the same model as `models/flow_gbt/` |
 
 Notes:
 
@@ -92,6 +94,15 @@ Notes:
 - Runs 22 to 24 use `FEATURE_MODE = "raw"`, `DROP_JITTER = True`, and `DROP_SLOW = True`
   (80 features). They started at about 17:47. The gate (run 22) passes for 6 of 9
   recordings. The MLflow records are in `results/mlflow/raw_no_slow_*.db`.
+- Runs 25 and 26 are notebook 07, with the PCAP and label files of the Kaggle dataset as input
+  (not notebook 01). Run 25 trained the same model as `models/flow_gbt/`, but the export
+  step failed: Kaggle has PySpark 4.0.4, which saves the metadata file as
+  `part-00000-<id>-c000.txt`, and the export looked only for `part-00000`. Commit 964ec58
+  corrected this. In run 26, the exported trees, tree weights, and threshold are exactly
+  equal to `models/flow_gbt/flow_gbt.json`, and the test results of each recording differ by
+  at most 1.1e-16. The MLflow record of run 26 is `results/mlflow/flow_gbt.db`. The
+  completion times are approximate (from the log length), because the status checks were
+  limited by Kaggle (HTTP 429).
 - Run 14 is the test of other settings. Its rows for the division 70/15/15 agree with run 10.
 - The four runs of 2026-11-25 ran at the same time. One status check at 21:03 found all of
   them complete, so the exact completion time of each one was not recorded.
@@ -124,7 +135,7 @@ example Mirai 42 packets and OS Scan 30 packets, rule "mean of 100", target rate
   output of the Kaggle notebooks, folders `baseline/scores`, `supervised/scores`, and
   `confound/scores`. The figure and `auc_by_attack.csv` come from these files.
 - **MLflow records.** Each Kaggle run has a file `mlflow.db` in its output. The records of
-  runs 11 to 24 are in `results/mlflow/` (14 `.db` files, with no run files). The record of
+  runs 11 to 24 and 26 are in `results/mlflow/` (15 `.db` files, with no run files). The record of
   run 10 is in this repository, in `results/mlflow/baseline/`: the database, the model file
   of each run (`mlruns/`), and a CSV summary. The service can load its models from it. The
   files in `models/pca_baseline/` are copies of the model files of this record.

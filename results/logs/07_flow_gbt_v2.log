@@ -1,0 +1,162 @@
+/usr/local/lib/python3.13/dist-packages/nbformat/validator.py:434: MissingIDFieldWarning: Cell is missing an id field, this will become a hard error in future nbformat versions. You may want to use `normalize()` on your notebooks before validations (available since nbformat 5.1.4). Previous versions of nbformat are fixing this issue transparently, and will stop doing so in the future.
+  _validate(nbdict, ref, version, version_minor, relax_add_props)
+0.00s - Debugger warning: It seems that frozen modules are being used, which may
+0.00s - make the debugger miss breakpoints. Please pass -Xfrozen_modules=off
+0.00s - to python to disable frozen modules.
+0.00s - Note: Debugging will proceed. Set PYDEVD_DISABLE_FILE_VALIDATION=1 to disable this validation.
+0.00s - Debugger warning: It seems that frozen modules are being used, which may
+0.00s - make the debugger miss breakpoints. Please pass -Xfrozen_modules=off
+0.00s - to python to disable frozen modules.
+0.00s - Note: Debugging will proceed. Set PYDEVD_DISABLE_FILE_VALIDATION=1 to disable this validation.
+Code version: 964ec58 Flow export: read the Spark 4 metadata file name
+Total PCAP size (GB): 4.2
+{'recording': 'active_wiretap', 'packets': 2278689, 'snapshots': 27629, 'flows': 98, 'malicious_snapshots': 9406, 'seconds': 35}
+{'recording': 'arp_mitm', 'packets': 2504267, 'snapshots': 30217, 'flows': 122, 'malicious_snapshots': 134, 'seconds': 38}
+{'recording': 'fuzzing', 'packets': 2244139, 'snapshots': 28309, 'flows': 1806, 'malicious_snapshots': 1795, 'seconds': 34}
+{'recording': 'mirai_botnet', 'packets': 764137, 'snapshots': 104063, 'flows': 33521, 'malicious_snapshots': 42166, 'seconds': 20}
+{'recording': 'os_scan', 'packets': 1697851, 'snapshots': 148577, 'flows': 65592, 'malicious_snapshots': 131165, 'seconds': 36}
+{'recording': 'ssdp_flood', 'packets': 4077266, 'snapshots': 773851, 'flows': 65747, 'malicious_snapshots': 750321, 'seconds': 157}
+{'recording': 'ssl_renegotiation', 'packets': 2207571, 'snapshots': 20597, 'flows': 788, 'malicious_snapshots': 4049, 'seconds': 29}
+{'recording': 'syn_dos', 'packets': 2771276, 'snapshots': 27387, 'flows': 763, 'malicious_snapshots': 1819, 'seconds': 38}
+{'recording': 'video_injection', 'packets': 2472401, 'snapshots': 31487, 'flows': 73, 'malicious_snapshots': 6, 'seconds': 37}
+### EXTRACTED
+recording,packets,snapshots,flows,malicious_snapshots,seconds
+active_wiretap,2278689,27629,98,9406,35
+arp_mitm,2504267,30217,122,134,38
+fuzzing,2244139,28309,1806,1795,34
+mirai_botnet,764137,104063,33521,42166,20
+os_scan,1697851,148577,65592,131165,36
+ssdp_flood,4077266,773851,65747,750321,157
+ssl_renegotiation,2207571,20597,788,4049,29
+syn_dos,2771276,27387,763,1819,38
+video_injection,2472401,31487,73,6,37
+
+CPU times: user 6min 39s, sys: 10.6 s, total: 6min 49s
+Wall time: 7min 4s
+WARNING: Using incubator modules: jdk.incubator.vector
+WARNING: Using incubator modules: jdk.incubator.vector
+
+WARNING: Using incubator modules: jdk.incubator.vector
+Using Spark's default log4j profile: org/apache/spark/log4j2-defaults.properties
+Setting default log level to "WARN".
+To adjust logging level use sc.setLogLevel(newLevel). For SparkR, use setLogLevel(newLevel).
+Using Spark's default log4j profile: org/apache/spark/log4j2-defaults.properties
+Setting default log level to "WARN".
+To adjust logging level use sc.setLogLevel(newLevel). For SparkR, use setLogLevel(newLevel).
+
+Using Spark's default log4j profile: org/apache/spark/log4j2-defaults.properties
+Setting default log level to "WARN".
+To adjust logging level use sc.setLogLevel(newLevel). For SparkR, use setLogLevel(newLevel).
+26/12/01 19:51:52 WARN NativeCodeLoader: Unable to load native-hadoop library for your platform... using builtin-java classes where applicable
+26/12/01 19:51:52 WARN NativeCodeLoader: Unable to load native-hadoop library for your platform... using builtin-java classes where applicable
+
+26/12/01 19:51:52 WARN NativeCodeLoader: Unable to load native-hadoop library for your platform... using builtin-java classes where applicable
+26/12/01 19:52:06 WARN SparkStringUtils: Truncated the string representation of a plan since it was too large. This behavior can be adjusted by setting 'spark.sql.debug.maxToStringFields'.
+26/12/01 19:52:06 WARN SparkStringUtils: Truncated the string representation of a plan since it was too large. This behavior can be adjusted by setting 'spark.sql.debug.maxToStringFields'.
+
+26/12/01 19:52:06 WARN SparkStringUtils: Truncated the string representation of a plan since it was too large. This behavior can be adjusted by setting 'spark.sql.debug.maxToStringFields'.
+26/12/01 19:54:18 WARN WindowExec: No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+26/12/01 19:54:18 WARN WindowExec: No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+26/12/01 19:54:18 WARN WindowExec: No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+26/12/01 19:54:18 WARN WindowExec: No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+26/12/01 19:54:18 WARN WindowExec: No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+26/12/01 19:54:18 WARN WindowExec: No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+26/12/01 19:54:18 WARN WindowExec: No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+26/12/01 19:54:18 WARN WindowExec: No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+
+26/12/01 19:54:18 WARN WindowExec: No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+26/12/01 19:54:18 WARN WindowExec: No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+26/12/01 19:54:18 WARN WindowExec: No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+26/12/01 19:54:18 WARN WindowExec: No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+26/12/01 19:54:19 WARN WindowExec: No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+26/12/01 19:54:19 WARN WindowExec: No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+26/12/01 19:54:19 WARN WindowExec: No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+26/12/01 19:54:19 WARN WindowExec: No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+26/12/01 19:54:19 WARN WindowExec: No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+26/12/01 19:54:19 WARN WindowExec: No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+26/12/01 19:54:19 WARN WindowExec: No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+26/12/01 19:54:19 WARN WindowExec: No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+
+26/12/01 19:54:19 WARN WindowExec: No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+26/12/01 19:54:19 WARN WindowExec: No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+26/12/01 19:54:19 WARN WindowExec: No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+26/12/01 19:54:19 WARN WindowExec: No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+2026/12/01 19:54:30 INFO mlflow.store.db.utils: Creating initial MLflow database tables...
+
+2026/12/01 19:54:30 INFO mlflow.store.db.utils: Creating initial MLflow database tables...
+2026/12/01 19:54:30 INFO mlflow.store.db.utils: Updating database tables
+
+2026/12/01 19:54:30 INFO mlflow.store.db.utils: Updating database tables
+2026/12/01 19:54:34 INFO mlflow.tracking.fluent: Experiment with name 'flow_gbt' does not exist. Creating a new experiment.
+
+2026/12/01 19:54:34 INFO mlflow.tracking.fluent: Experiment with name 'flow_gbt' does not exist. Creating a new experiment.
+### METADATA
+{
+  "threshold": 0.5211941917756453,
+  "split_rows": {
+    "validation": 140344,
+    "test": 134697,
+    "train": 917076
+  },
+  "validation_metrics": {
+    "fpr": 0.0,
+    "precision": 1.0,
+    "recall": 0.9776192909566235
+  },
+  "test_metrics": {
+    "fpr": 0.004321683577602405,
+    "precision": 0.9998176079681528,
+    "recall": 0.9745236714975846,
+    "roc_auc": 0.9904725933913916,
+    "pr_auc": 0.9996134035542168
+  },
+  "mlflow_run_id": "7c6a3c5e443e48bb853e98d690fbb423"
+}
+CPU times: user 7.58 s, sys: 890 ms, total: 8.47 s
+Wall time: 2min 48s
+        recording  test_snapshots  malicious_snapshots  recall  false_positive_rate  false_alarms  roc_auc
+   active_wiretap             999                  926  0.9460               0.0822             6   0.9673
+         arp_mitm              88                   16  0.8750               0.0000             0   0.9809
+          fuzzing             286                  270  1.0000               0.0000             0   1.0000
+     mirai_botnet            7560                 2706  0.0000               0.0035            17   0.6015
+          os_scan           19680                19678  0.9991               0.0000             0   1.0000
+       ssdp_flood          104760               104673  1.0000               0.0000             0   1.0000
+ssl_renegotiation             980                  929  0.4413               0.0000             0   0.9763
+          syn_dos             264                  175  1.0000               0.0000             0   1.0000
+  video_injection              80                    2  0.0000               0.0000             0   0.7949
+Wrote /kaggle/working/flow_run/flow_gbt/flow_gbt.json
+
+### TEST_BY_RECORDING
+recording,test_snapshots,malicious_snapshots,recall,false_positive_rate,false_alarms,roc_auc
+active_wiretap,999,926,0.946,0.0822,6,0.9673
+arp_mitm,88,16,0.875,0.0,0,0.9809
+fuzzing,286,270,1.0,0.0,0,1.0
+mirai_botnet,7560,2706,0.0,0.0035,17,0.6015
+os_scan,19680,19678,0.9991,0.0,0,1.0
+ssdp_flood,104760,104673,1.0,0.0,0,1.0
+ssl_renegotiation,980,929,0.4413,0.0,0,0.9763
+syn_dos,264,175,1.0,0.0,0,1.0
+video_injection,80,2,0.0,0.0,0,0.7949
+
+CPU times: user 53.8 ms, sys: 16 ms, total: 69.9 ms
+Wall time: 30.6 s
+### COMPARE
+,repository,this run,difference
+threshold,0.5211941917756453,0.5211941917756453,0.0
+test_fpr,0.004321683577602405,0.004321683577602405,0.0
+test_precision,0.9998176079681528,0.9998176079681528,0.0
+test_recall,0.9745236714975846,0.9745236714975846,0.0
+test_roc_auc,0.9904725933913915,0.9904725933913916,1.1102230246251565e-16
+test_pr_auc,0.9996134035542169,0.9996134035542168,-1.1102230246251565e-16
+rows_validation,140344.0,140344.0,0.0
+rows_test,134697.0,134697.0,0.0
+rows_train,917076.0,917076.0,0.0
+
+/usr/local/lib/python3.13/dist-packages/mistune.py:435: SyntaxWarning: invalid escape sequence '\|'
+  cells[i][c] = re.sub('\\\\\|', '|', cell)
+/usr/local/lib/python3.13/dist-packages/nbconvert/filters/filter_links.py:36: SyntaxWarning: invalid escape sequence '\_'
+  text = re.sub(r'_', '\_', text) # Escape underscores in display text
+[NbConvertApp] Converting notebook __notebook__.ipynb to notebook
+[NbConvertApp] Writing 29394 bytes to __notebook__.ipynb
+[NbConvertApp] Converting notebook __notebook__.ipynb to html
+[NbConvertApp] Writing 318850 bytes to __results__.html
