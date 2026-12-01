@@ -264,7 +264,7 @@ async function scoreUpload(ev) {
   const body = new FormData();
   body.append("pcap", file);
   if ($("labelFile").files[0]) body.append("labels", $("labelFile").files[0]);
-  $("scoreBtn").disabled = true; $("uploadResult").hidden = true;
+  $("scoreBtn").disabled = true; $("uploadResult").hidden = true; $("error").textContent = "";
   $("uploadStatus").textContent = "Uploading and scoring " + file.name + " (" + fmt(Math.round(file.size / 1048576)) + " MB). A large capture can take a minute.";
   const started = performance.now();
   try {

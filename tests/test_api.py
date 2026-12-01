@@ -26,6 +26,9 @@ def test_dashboard_page(client):
     assert page.status_code == 200 and "FoxTrack" in page.text
     assert "Flow GBT" in page.text and "/api/flow-gbt/results" in page.text
     assert "No trained flow model is available yet." in page.text
+    # A new upload must remove the error message of the upload before it.
+    start = page.text.index("async function scoreUpload")
+    assert '$("error").textContent = "";' in page.text[start:page.text.index("try {", start)]
 
 
 def test_the_pca_baseline_is_not_in_the_service(client):
