@@ -104,6 +104,32 @@ def test_results_table(client):
     assert other[0]["delay_packets"] is None
 
 
+def test_flow_gbt_default_folder_is_used_without_the_environment_variable(tmp_path, monkeypatch):
+    import foxtrack.api.app as app_module
+
+    monkeypatch.delenv("FOXTRACK_FLOW_GBT_DIR", raising=False)
+    monkeypatch.setattr(app_module, "REPO", tmp_path)
+    app = create_app(tmp_path / "models", tmp_path / "demo", tmp_path / "results.csv")
+    missing = TestClient(app).get("/api/flow-gbt/results")
+    assert missing.status_code == 404 and "No trained flow GBT model" in missing.json()["detail"]
+
+    flow_dir = tmp_path / "data" / "flow-model"
+    flow_dir.mkdir(parents=True)
+    (flow_dir / "metadata.json").write_text(json.dumps({
+        "threshold": 0.5, "target_validation_fpr": 0.001, "split_rows": {"train": 1, "validation": 1, "test": 1},
+        "validation_metrics": {}, "test_metrics": {"roc_auc": 0.9},
+    }), encoding="utf-8")
+    found = TestClient(app).get("/api/flow-gbt/results")
+    assert found.status_code == 200 and found.json()["test_metrics"]["roc_auc"] == 0.9
+
+
+def test_dashboard_always_offers_the_flow_gbt_mode(client):
+    page = client.get("/").text
+    assert '<option value="flow_gbt">Flow GBT</option>' in page
+    assert '<label id="modeControl">' in page
+    assert "No trained flow model is available yet." in page
+
+
 def test_flow_gbt_results_are_optional_and_read_training_metadata(client, tmp_path, monkeypatch):
     assert client.get("/api/flow-gbt/results").status_code == 404
 
