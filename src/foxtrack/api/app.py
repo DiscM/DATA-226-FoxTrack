@@ -19,6 +19,7 @@ Scoring uses NumPy only. Spark is necessary only for training.
 from __future__ import annotations
 
 import csv
+import json
 import os
 import uuid
 from collections import OrderedDict
@@ -84,9 +85,12 @@ def _number(text: str):
 
 
 def create_app(models_dir: Path | None = None, demo_dir: Path | None = None, results_csv: Path | None = None,
-               mlflow_dir: Path | None = None) -> FastAPI:
+               mlflow_dir: Path | str | None = None, flow_gbt_dir: Path | str | None = None) -> FastAPI:
     models_dir = Path(models_dir or os.environ.get("FOXTRACK_MODELS_DIR", REPO / "models" / "pca_baseline"))
     mlflow_dir = mlflow_dir or os.environ.get("FOXTRACK_MLFLOW_DIR")
+    flow_gbt_dir = flow_gbt_dir or os.environ.get("FOXTRACK_FLOW_GBT_DIR")
+    mlflow_dir = Path(mlflow_dir) if mlflow_dir is not None else None
+    flow_gbt_dir = Path(flow_gbt_dir) if flow_gbt_dir is not None else None
     demo_dir = Path(demo_dir or os.environ.get("FOXTRACK_DEMO_DIR", REPO / "demo_data"))
     results_csv = Path(results_csv or os.environ.get("FOXTRACK_RESULTS_CSV", REPO / "results" / "baseline_pca.csv"))
 
@@ -226,6 +230,26 @@ def create_app(models_dir: Path | None = None, demo_dir: Path | None = None, res
         for r in rows:
             r["title"] = TITLES.get(r["attack"], r["attack"])
         return rows
+
+    @app.get("/api/flow-gbt/results")
+    def flow_gbt_results():
+        """Held-out flow-model metrics written by the flow training command."""
+        if not flow_gbt_dir:
+            raise HTTPException(404, "Set FOXTRACK_FLOW_GBT_DIR to the flow model output directory")
+        metadata_path = Path(flow_gbt_dir) / "metadata.json"
+        try:
+            metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+        except FileNotFoundError as error:
+            raise HTTPException(404, f"No flow GBT metadata at {metadata_path}") from error
+        except (OSError, json.JSONDecodeError) as error:
+            raise HTTPException(500, f"Could not read flow GBT metadata at {metadata_path}") from error
+
+        required = ("threshold", "target_validation_fpr", "split_rows", "validation_metrics", "test_metrics")
+        missing = [key for key in required if key not in metadata]
+        if missing:
+            raise HTTPException(500, f"Flow GBT metadata is missing fields: {missing}")
+        return {key: metadata[key] for key in (*required, "model_type", "schema_version", "mlflow_run_id")
+                if key in metadata}
 
     return app
 
