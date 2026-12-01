@@ -166,6 +166,7 @@ The training runs on Kaggle, because the dataset is already there and a Kaggle N
 | `03_supervised_leave_one_out` | Output of notebook 01 | Train and evaluate the supervised models | 48 minutes |
 | `04_time_confound_test` | Output of notebook 01 | Test if the supervised models learned the time | 27 to 42 minutes |
 | `05_settings_test` | Output of notebook 01 | Train the baseline with other settings | 19 minutes |
+| `06_relative_features` | Output of notebook 01 | Remove the clock from the features, test it, and train the trees again | 3 runs, 49 to 70 min each |
 
 You do not need to run the notebooks to see their results. The folder `notebooks/executed/`
 has each notebook with the output of its Kaggle run. GitHub shows them in the browser.
@@ -173,12 +174,13 @@ has each notebook with the output of its Kaggle run. GitHub shows them in the br
 ### Repository layout
 
 ```
-notebooks/               the five Kaggle notebooks
+notebooks/               the six Kaggle notebooks
 notebooks/executed/      the same notebooks with the output of their Kaggle runs
 src/foxtrack/etl.py          CSV to Parquet with Spark
 src/foxtrack/split.py        train, calibration, and test ranges
 src/foxtrack/anomaly.py      baseline model: scaler and PCA (Spark MLlib)
-src/foxtrack/supervised.py   logistic regression and gradient-boosted trees
+src/foxtrack/supervised.py   logistic regression and gradient-boosted trees, clock test and clock gate
+src/foxtrack/relative.py     relative features: each feature compared with the traffic before it
 src/foxtrack/metrics.py      delay, alert rules, false alarm events, credibility, placebo
 src/foxtrack/serving/        the trained detector in NumPy, and the loader for an MLflow record
 src/foxtrack/demo.py         builds the demo packets from downloaded dataset files
@@ -188,7 +190,7 @@ demo_data/               10,000 packets near each attack start (not in git, see 
 results/                 result tables, run logs, MLflow record, and RUNS.md
 reports/figures/         figures and dashboard screenshots
 scripts/                 figure script and analysis scripts
-tests/                   69 tests
+tests/                   93 tests
 ```
 
 ---
@@ -419,6 +421,87 @@ result became better.
 A third test removed the 10 most important clock features. It did not correct the problem,
 because the time information is in many features.
 
+**Test of relative features (notebook 06).** Notebook 06 changes each
+feature to its difference from the traffic before it:
+`z = (x - mean of the baseline) / scale of the baseline`, where the baseline is the 50,000
+packets that end 20,000 packets before the packet (`src/foxtrack/relative.py`). A slow change
+(the clock) is in the baseline too, so it should go away. A sudden change (an attack start)
+stays. The clock test then runs again on the relative features as a gate: a clock strength,
+max(ROC-AUC, 1 - ROC-AUC), below 0.65 means that the clock is gone. Only then are the
+supervised results on these features trustworthy. The trees are then trained again, with
+standard and with time-matched training. On synthetic data with a slow clock, the clock
+strength goes from more than 0.9 to near 0.5 (`tests/test_clock_gate.py`).
+
+**Result: the gate passes for only 2 of 9 recordings.** Clock strength
+(`results/clock_auc_relative.csv`):
+
+| Attack | Raw features | Relative features |
+|---|---|---|
+| ARP MitM | 0.996 | 0.996 |
+| Active Wiretap | 0.982 | 0.994 |
+| SYN DoS | 0.991 | 0.925 |
+| Fuzzing | 0.906 | 0.768 |
+| OS Scan | 0.902 | 0.781 |
+| Video Injection | 0.783 | 0.773 |
+| SSDP Flood | 0.857 | 0.663 |
+| SSL Renegotiation | 0.877 | **0.599** |
+| Mirai | 0.599 | **0.516** |
+
+- The relative features make the clock weaker in six recordings, but they remove it only in
+  SSL Renegotiation (Mirai had no clock before). In ARP MitM and Active Wiretap it stays
+  near 1.0. The time signal in these recordings is thus not a slow drift: the benign traffic
+  changes in steps or changes its pattern, and a 50,000-packet baseline does not remove that.
+  The most important clock features are f79, f76, and f78 (`clock_importance_relative.csv`).
+- **The supervised results on relative features are trustworthy only for Mirai and SSL
+  Renegotiation.** For the other seven recordings, a good result can still come from the
+  clock.
+- **The trees on relative features are weak.** With standard training, the ROC-AUC of the
+  test recording is 0.43 to 0.63 in eight of nine recordings (SYN DoS: 0.86). The ROC-AUC of
+  ARP MitM falls from 0.980 to 0.513, which agrees with the time-matched result (0.548): the
+  trees no longer use the clock that the recordings share.
+- **In the two clock-free recordings, one result is earlier than the baseline.** With
+  standard training, rule 3 of 5, and target rate 0.0001, the trees detect SSL Renegotiation
+  after 3,207 packets with zero false alarm events and a credible delay (the PCA baseline:
+  4,229 packets with 3 of 5, 4,035 with the mean of 100). Mirai has no credible delay in any
+  rule. With time-matched training, neither recording has a credible delay. One result in two
+  recordings and eight rules can be chance, so it is not a result of the project.
+
+**Cause of the clock that stays: the start value of the jitter statistics.** The three
+most important clock features are f79, f76, and f78. The features f65 to f79 (52% of the
+clock importance) are probably the channel jitter statistics: weight, mean, and variance of
+the time between packets, for five decay rates. The dataset gives no names. This order
+comes from the Kitsune feature order, and the data agrees with it:
+
+- In ARP MitM, f76, f78, and f79 fall smoothly during the whole benign period. f76 falls by
+  a factor of about 10^15, f78 and f79 by a factor of about 77. The fall of f76 is about 10
+  times faster than the fall of f79, which agrees with the decay rates 0.1 and 0.01.
+- The ratio variance / mean (f79 / f78) at the end of the benign period is 1.5e9 in ARP
+  MitM, Active Wiretap, Fuzzing, SSL Renegotiation, and Video Injection. If one very large
+  value J0 is in a statistic, this ratio is J0. 1.5e9 seconds is a Unix timestamp (July
+  2017). The first jitter of each channel is thus probably the full timestamp (the time
+  since 1970), not a time between two packets. This value then decays slowly, so the
+  feature shows the time since the channel started: it is a clock in the feature
+  extractor, not a property of the traffic. Mirai, the recording with no clock, does not
+  have this value (ratio 3e3).
+- The relative transform does not remove this clock for two reasons. First, the scale
+  floor (1% of the spread of the first 50,000 packets) is very large, because the first
+  packets have the largest values. Then the relative value is approximately the raw
+  change divided by a constant. Without the floor, the clock strength of f78 and f79 falls
+  from 0.93 to 0.58 and 0.63. Second, an exponential fall over 15 orders of magnitude is not
+  a slow drift for a fixed baseline. A log before the relative transform gives 0.68 for
+  f76, not 0.996.
+
+The analysis is `scripts/analysis/jitter_clock.py` (single features in ARP MitM, not the
+full clock test). A possible correction is to remove the 15 jitter features, or to use the
+log of the jitter statistics, and then to run the clock gate again.
+
+The results are in `results/supervised_relative_standard.csv` and
+`results/supervised_relative_time_matched.csv` (runs 16 to 18 in `results/RUNS.md`).
+
+The method has a cost: after the first 20,000 packets of an attack, the baseline starts to
+contain the attack, and a long attack becomes less visible. The method thus suits early
+detection, and packet recall of a long attack will be lower.
+
 This result applies to any dataset where each recording has one attack at the end. A
 supervised model can learn the position and not the attack, and a standard evaluation does
 not show it. The risk is known in security research: Arp et al. (2022) list spurious
@@ -484,6 +567,200 @@ mean of 100:
   count is four or five. The exact delay of an attack depends on the benign traffic that
   sets the threshold.
 
+#### 4.6 Test of sequential alert rules
+
+Two alert rules were tested to make the alerts come earlier (`src/foxtrack/metrics.py`):
+
+- **CUSUM.** Each score becomes its "surprise" against the calibration packets,
+  -log(p), where p is the part of the calibration scores that are at least as high. In
+  normal traffic the surprise has a mean of 1. The CUSUM adds the surprise minus a reference
+  value (2) and goes back to 0 in normal traffic. A small rise that continues should thus
+  give an early alert.
+- **Adaptive.** Each score is compared with the scores of the 20,000 packets that end 5,000
+  packets before it: (log score - median) / robust scale. A slow change of normal traffic
+  should thus give no false alarm.
+- **Adaptive CUSUM.** The CUSUM of the adaptive values.
+
+The rules ran on the baseline scores of all packets. The exported models of run 9 scored
+the packets again, with NumPy. The plain thresholds of this new scoring agree with the
+Kaggle run (largest relative difference 4.5e-13), and all 108 rows of `baseline_pca.csv`
+are the same. The settings were selected before the test and were not tuned. The results
+are in `results/sequential_rules.csv`. Target false positive rate 0.0001:
+
+| Rule | Credible detections (of 9) | Recordings with zero false alarm events (of 9) |
+|---|---|---|
+| 3 of 5 (main result) | 5 | 7 |
+| Mean of 100 (main result) | 4 | 4 |
+| CUSUM | 3 | 3 |
+| Adaptive | 3 | 2 |
+| Adaptive CUSUM | 2 | 5 |
+
+Credible delays in packets:
+
+| Attack | 3 of 5 | Mean of 100 | CUSUM | Adaptive | Adaptive CUSUM |
+|---|---|---|---|---|---|
+| OS Scan | 31 | 30 | not credible (11,908) | 0 (26 events) | not credible (11,927) |
+| Mirai | 613 | 42 | 44 | 41 (18 events) | 17 (12 events) |
+| SSDP Flood | 4,057 | 4,077 | 4,487 | 424 (3 events) | 4,391 |
+| SSL Renegotiation | 4,229 | 4,035 | 4,314 | not credible | not credible |
+| Active Wiretap | 3,907 | not credible | not credible | not credible | not credible |
+
+**The answer: no new rule is better than the rules of the main results.**
+
+- **CUSUM is late, because normal traffic comes in long bursts.** In a burst, many benign
+  packets have a high score. The CUSUM adds them, so the highest value in the calibration
+  packets is large: about 1,500 for OS Scan and 7,500 for Active Wiretap. The threshold is
+  thus high, and the CUSUM needs thousands of packets to reach it, also for a strong
+  attack. For OS Scan the alert comes after 11,908 packets, not 30.
+- **The adaptive rule gives more false alarm events, not fewer.** The scores of the recent
+  packets vary less than the scores of the calibration packets, so one benign peak gives a
+  large value. For SYN DoS it gives 47 events, the mean of 100 gives 9.
+- **The adaptive CUSUM removes false alarms but also detections.** Five recordings have zero
+  events (Active Wiretap: 0, the mean of 100: 53). But it detects only Mirai and SSDP Flood.
+- **One possible gain, with a setting that was not the main setting.** With a reference value
+  of 1.5, the CUSUM detects SSL Renegotiation after 3,161 packets, with zero false alarm
+  events and 99.3% recall (the mean of 100: 4,035 packets, 2 events, 87.7%). This setting
+  was one of six in a sensitivity test. One good result in six can be chance, so it is not a
+  result of the project. It must be tested on other data.
+
+The short rules work better on this data because they forget a benign burst after 5 or 100
+packets. The service and the notebooks do not use the new rules. The code stays in
+`metrics.py`, with tests, for tests on other data.
+
+#### 4.7 Test of feature sets without the clock
+
+The baseline was trained again without the clock features, with
+`scripts/analysis/feature_sets.py` (NumPy, the same training as notebook 02). With all
+115 features, the scores agree with run 9 (largest relative difference 4.6e-10), and all
+108 rows are equal to `baseline_pca.csv`. Feature sets:
+
+- **all:** the 115 features (the main result).
+- **no jitter:** without the jitter features f65 to f79 (100 features).
+- **no drift:** no jitter, and also without the features that drift in the training
+  packets of the recording (0 to 6 more features, mostly f108).
+- **log jitter (post hoc):** all 115 features, with the jitter features as
+  sign(x) log(1 + |x|). This set was selected after the first three results.
+
+Credible delays in packets (false alarm events), target false positive rate 0.0001:
+
+| Attack | 3 of 5: all | 3 of 5: no jitter | 3 of 5: log jitter | Mean of 100: all | Mean of 100: no jitter | Mean of 100: log jitter |
+|---|---|---|---|---|---|---|
+| OS Scan | 31 (0) | 31 (0) | 31 (0) | 30 (0) | 1 (0) | 43 (1) |
+| Mirai | 613 (0) | 611 (0) | 613 (0) | 42 (4) | 44 (3) | 41 (7) |
+| SSDP Flood | 4,057 (0) | 4,058 (1) | 0 (0) | 4,077 (0) | 4,076 (0) | 4,077 (0) |
+| SSL Renegotiation | 4,229 (0) | not credible (0) | 3,207 (0) | 4,035 (2) | not credible (1) | not credible (4) |
+| Active Wiretap | 3,907 (0) | 3,925 (0) | not credible (0) | not credible (53) | not credible (29) | not credible (43) |
+| ARP MitM | not credible (1) | not credible (1) | not credible (0) | not credible (1) | 8,613 (1) | 8,605 (1) |
+| Credible (of 9) | 5 | 4 | 4 | 4 | 4 | 4 |
+
+The set "no drift" gives the same delays as "no jitter" (`results/feature_sets.csv`).
+
+**Removing the clock does not increase the number of detected attacks. It changes which
+attacks are detected.**
+
+- **The jitter features carry a real signal.** In the first 5,000 attack packets, 90% of
+  the reconstruction error of SSL Renegotiation and 92% of OS Scan come from the jitter
+  features (calibration packets: 4% and 11%). A new channel gets the large start value of
+  about 1.5e9, so these features show new channels. Without them, SSL Renegotiation is not
+  detected. OS Scan is still detected, because other features also change.
+- **Without the jitter features, ARP MitM is detected for the first time** (mean of 100,
+  8,613 packets, 1 false alarm event), and OS Scan is detected after 1 packet, not 30.
+- **The log of the jitter features gives the fewest false alarms** (8 of 9 recordings with
+  zero events with 3 of 5) and the earliest delay for SSL Renegotiation (3,207 packets).
+  But it was selected after the results, so it is not a result of the project.
+- Each set detects 5 different attacks with one of the two main rules. Four sets and many
+  rules were compared, so a difference of one attack can be chance.
+
+For the baseline, the clock is less of a problem than for the trees: the baseline sees no
+labels, so it cannot learn "late = attack". The clock in the jitter features is a fault of
+the feature extractor, but the same fault also marks new channels. A correct "new channel"
+feature, calculated from the raw packets, could keep the signal without the clock. The
+dataset has no raw packet times, so this project cannot make it.
+
+#### 4.8 Trees without the jitter features
+
+Notebook 06 ran again with the raw features without f65 to f79 (100 features;
+`FEATURE_MODE = "raw"`, `DROP_JITTER = True`; runs 19 to 21).
+
+**The clock gate passes for 4 of 9 recordings** (raw features: 1 of 9; relative features:
+2 of 9). Clock strength (`results/clock_auc_raw_no_jitter.csv`):
+
+| Attack | All 115 features | Without jitter | Gate |
+|---|---|---|---|
+| ARP MitM | 0.996 | 0.999 | fail |
+| Active Wiretap | 0.982 | 0.974 | fail |
+| Fuzzing | 0.906 | 0.892 | fail |
+| Video Injection | 0.783 | 0.744 | fail |
+| SSDP Flood | 0.857 | 0.677 | fail |
+| OS Scan | 0.902 | **0.626** | pass |
+| SYN DoS | 0.991 | **0.594** | pass |
+| SSL Renegotiation | 0.877 | **0.515** | pass |
+| Mirai | 0.599 | **0.511** | pass |
+
+**The remaining clock is in the slowest decay rate.** 14 of the 15 most important clock
+features (`clock_importance_raw_no_jitter.csv`) are statistics with the decay rate 0.01
+(the longest memory): f108 to f113, f58 to f64, and f12 to f14. Only f9 has a different
+rate. These statistics also need a long time to settle after the recording starts.
+
+**Results in the four recordings with no clock** (target false positive rate 0.0001):
+
+| Attack | ROC-AUC, standard | ROC-AUC, time-matched | Best credible delay | PCA baseline (3 of 5) |
+|---|---|---|---|---|
+| OS Scan | 0.978 | 0.936 | 31 packets (time-matched, 3 of 5, 0 events) | 31 |
+| SSL Renegotiation | 0.973 | 0.625 | none | 4,229 |
+| SYN DoS | 0.921 | 0.893 | none | none |
+| Mirai | 0.275 | 0.188 | none | 613 |
+
+- **The trees find SSL Renegotiation and SYN DoS packets well, but late.** In two
+  recordings with no clock, the ROC-AUC is more than 0.9 with standard training. This is now
+  a trustworthy result. But the first alert comes late. For SYN DoS, the trees with 3 of 5
+  give the first alert after 27,481 packets, with zero false alarm events and 13.6% packet
+  recall. The PCA baseline does not detect SYN DoS. The delay is not credible, so this is
+  detection of a running attack, not early detection.
+- **For early detection, the trees are not better than the PCA baseline.** Only OS Scan has
+  a credible delay (31 packets, the same as the baseline). The trees do not detect Mirai.
+- In the five recordings that fail the gate, the tree results can still come from the clock.
+
+#### 4.9 Trees without the jitter and the slowest statistics
+
+Notebook 06 ran again without the jitter features and without the 23 statistics with the
+decay rate 0.01: f12 to f14, f27 to f29, f58 to f64, f77 to f79, and f108 to f114 (80
+features; `DROP_SLOW = True`; runs 22 to 24).
+
+**The clock gate passes for 6 of 9 recordings.** Clock strength
+(`results/clock_auc_raw_no_jitter_no_slow.csv`):
+
+| Attack | All 115 | Without jitter (100) | Without jitter and slow (80) | Gate |
+|---|---|---|---|---|
+| ARP MitM | 0.996 | 0.999 | 0.599 | pass |
+| Mirai | 0.599 | 0.511 | 0.509 | pass |
+| OS Scan | 0.902 | 0.626 | 0.536 | pass |
+| SSDP Flood | 0.857 | 0.677 | 0.645 | pass |
+| SYN DoS | 0.991 | 0.594 | 0.518 | pass |
+| Video Injection | 0.783 | 0.744 | 0.532 | pass |
+| Active Wiretap | 0.982 | 0.974 | 0.677 | fail |
+| SSL Renegotiation | 0.877 | 0.515 | 0.664 | fail |
+| Fuzzing | 0.906 | 0.892 | 0.660 | fail |
+
+- **The clock moves to the next slowest decay rate.** The most important clock features are
+  now f9 to f11, f51 to f57, and f101 to f106: the statistics with the decay rate 0.1. Each
+  removal makes the clock weaker, but the next slowest statistics then carry it. SSL
+  Renegotiation passed the gate with 100 features and fails with 80.
+- **The trees find almost no early detection.** In the six recordings with no clock, the
+  ROC-AUC is 0.936 (OS Scan), 0.918 (SYN DoS), 0.819 (SSDP Flood), 0.694 (ARP MitM), 0.577
+  (Video Injection), and 0.145 (Mirai). At the target rate 0.0001, only OS Scan has a
+  credible delay: 31 packets with 3 of 5, but with 14 or 15 false alarm events (the PCA
+  baseline: 31 packets, 0 events). The other attacks are found late, or not at all.
+- **The PCA baseline also loses with these features.** With the same 80 features, the
+  baseline detects 3 of 9 attacks with each main rule (115 features: 5 and 4). It loses
+  Active Wiretap and ARP MitM (`results/feature_sets.csv`, set `no_jitter_no_slow`).
+
+**Conclusion of sections 4.3 and 4.7 to 4.9.** The features that carry the clock also
+carry a large part of the attack signal: they are the long-memory statistics. When the
+clock is removed, the trees become trustworthy, but they lose their early detections. For
+early detection on this dataset, the PCA baseline with all 115 features stays the best
+method. It sees no labels, so the clock cannot give it a false detection.
+
 ### 5. Limits
 
 - **The labels mark time periods more than single packets.** Three attack starts are round
@@ -506,8 +783,14 @@ mean of 100:
   an approximation.
 - **Time-matched training can also remove a real signal.** Benign packets in the attack
   period are possibly affected by the attack.
-- **The dataset gives no feature names.** The project did not determine what the clock
-  features measure.
+- **The dataset gives no feature names.** The order of the features is an inference
+  from the Kitsune feature order. With this order, the strongest clock features are jitter
+  statistics that keep a start value of about 1.5e9 seconds (section 4.3). The project did
+  not determine what the other clock features measure.
+- **The clock is not fully removed.** Relative features remove it in one more recording
+  (section 4.3). Without the jitter features, four of nine recordings pass the clock gate
+  (section 4.8); without the slowest statistics too, six of nine (section 4.9). But then
+  the trees lose their early detections.
 
 ### 6. Is it ready for production?
 
