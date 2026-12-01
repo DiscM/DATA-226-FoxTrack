@@ -166,7 +166,7 @@ The training runs on Kaggle, because the dataset is already there and a Kaggle N
 | `03_supervised_leave_one_out` | Output of notebook 01 | Train and evaluate the supervised models | 48 minutes |
 | `04_time_confound_test` | Output of notebook 01 | Test if the supervised models learned the time | 27 to 42 minutes |
 | `05_settings_test` | Output of notebook 01 | Train the baseline with other settings | 19 minutes |
-| `06_relative_features` | Output of notebook 01 | Remove the clock from the features, test it, and train the trees again | not run yet |
+| `06_relative_features` | Output of notebook 01 | Remove the clock from the features, test it, and train the trees again | 3 runs, 49 to 70 min each |
 
 You do not need to run the notebooks to see their results. The folder `notebooks/executed/`
 has each notebook with the output of its Kaggle run. GitHub shows them in the browser.
@@ -421,17 +421,53 @@ result became better.
 A third test removed the 10 most important clock features. It did not correct the problem,
 because the time information is in many features.
 
-**Next test: relative features (notebook 06, not run yet).** Notebook 06 changes each
+**Test of relative features (notebook 06).** Notebook 06 changes each
 feature to its difference from the traffic before it:
 `z = (x - mean of the baseline) / scale of the baseline`, where the baseline is the 50,000
 packets that end 20,000 packets before the packet (`src/foxtrack/relative.py`). A slow change
-(the clock) is in the baseline too, so it goes away. A sudden change (an attack start) stays.
-The clock test then runs again on the relative features as a gate: a clock strength,
+(the clock) is in the baseline too, so it should go away. A sudden change (an attack start)
+stays. The clock test then runs again on the relative features as a gate: a clock strength,
 max(ROC-AUC, 1 - ROC-AUC), below 0.65 means that the clock is gone. Only then are the
 supervised results on these features trustworthy. The trees are then trained again, with
-standard and with time-matched training. On synthetic data with a clock, the clock strength
-goes from more than 0.9 to near 0.5 (`tests/test_clock_gate.py`). The real result is not
-known until notebook 06 runs.
+standard and with time-matched training. On synthetic data with a slow clock, the clock
+strength goes from more than 0.9 to near 0.5 (`tests/test_clock_gate.py`).
+
+**Result: the gate passes for only 2 of 9 recordings.** Clock strength
+(`results/clock_auc_relative.csv`):
+
+| Attack | Raw features | Relative features |
+|---|---|---|
+| ARP MitM | 0.996 | 0.996 |
+| Active Wiretap | 0.982 | 0.994 |
+| SYN DoS | 0.991 | 0.925 |
+| Fuzzing | 0.906 | 0.768 |
+| OS Scan | 0.902 | 0.781 |
+| Video Injection | 0.783 | 0.773 |
+| SSDP Flood | 0.857 | 0.663 |
+| SSL Renegotiation | 0.877 | **0.599** |
+| Mirai | 0.599 | **0.516** |
+
+- The relative features make the clock weaker in six recordings, but they remove it only in
+  SSL Renegotiation (Mirai had no clock before). In ARP MitM and Active Wiretap it stays
+  near 1.0. The time signal in these recordings is thus not a slow drift: the benign traffic
+  changes in steps or changes its pattern, and a 50,000-packet baseline does not remove that.
+  The most important clock features are f79, f76, and f78 (`clock_importance_relative.csv`).
+- **The supervised results on relative features are trustworthy only for Mirai and SSL
+  Renegotiation.** For the other seven recordings, a good result can still come from the
+  clock.
+- **The trees on relative features are weak.** With standard training, the ROC-AUC of the
+  test recording is 0.43 to 0.63 in eight of nine recordings (SYN DoS: 0.86). The ROC-AUC of
+  ARP MitM falls from 0.980 to 0.513, which agrees with the time-matched result (0.548): the
+  trees no longer use the clock that the recordings share.
+- **In the two clock-free recordings, one result is earlier than the baseline.** With
+  standard training, rule 3 of 5, and target rate 0.0001, the trees detect SSL Renegotiation
+  after 3,207 packets with zero false alarm events and a credible delay (the PCA baseline:
+  4,229 packets with 3 of 5, 4,035 with the mean of 100). Mirai has no credible delay in any
+  rule. With time-matched training, neither recording has a credible delay. One result in two
+  recordings and eight rules can be chance, so it is not a result of the project.
+
+The results are in `results/supervised_relative_standard.csv` and
+`results/supervised_relative_time_matched.csv` (runs 16 to 18 in `results/RUNS.md`).
 
 The method has a cost: after the first 20,000 packets of an attack, the baseline starts to
 contain the attack, and a long attack becomes less visible. The method thus suits early
@@ -586,6 +622,9 @@ packets. The service and the notebooks do not use the new rules. The code stays 
   period are possibly affected by the attack.
 - **The dataset gives no feature names.** The project did not determine what the clock
   features measure.
+- **The clock is not removed by relative features.** Notebook 06 removed it in only one
+  more recording (section 4.3). Supervised results on this dataset stay untrustworthy for
+  seven of nine recordings.
 
 ### 6. Is it ready for production?
 

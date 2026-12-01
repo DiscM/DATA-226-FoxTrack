@@ -58,9 +58,9 @@ dataset `ymirsky/network-attack-dataset-kitsune` (notebook 01) or the output of 
 | 13 | `foxtrack-04-confound-drop-clock` | 2 | 445264e | 2026-11-25 21:03 or before | 42 min 20 s | `04_confound_drop_clock_v2_mlflow.log` | `supervised_drop_clock.csv` |
 | 14 | `foxtrack-05-settings-test` | 1 | 445264e | 2026-11-25 21:03 or before | 18 min 51 s | `05_settings_test_v1.log` | `settings_test.csv`, `settings_test_summary.csv` |
 | 15 | `foxtrack-03-supervised-leave-one-out` | 2 | 410c951 | 2026-11-30 04:15 | 50 min 22 s | `03_supervised_v2.log` | `supervised_leave_one_out.csv` |
-
-Notebook 06 (`06_relative_features`) has no run yet. Run it three times, with `VARIANT` set to
-`clock`, `standard`, and `time_matched`, and add each run to this table.
+| 16 | `foxtrack-06-relative-clock` (`VARIANT = "clock"`) | 1 | 8124168 | 2026-12-01, between 04:38 and 04:40 | 65 min 48 s | `06_relative_clock_v1.log` | `clock_auc_relative.csv`, `clock_importance_relative.csv` |
+| 17 | `foxtrack-06-relative-standard` (`VARIANT = "standard"`) | 1 | 8124168 | 2026-12-01, between 04:42 and 04:44 | 70 min 2 s | `06_relative_standard_v1.log` | `supervised_relative_standard.csv` |
+| 18 | `foxtrack-06-relative-time-matched` (`VARIANT = "time_matched"`) | 1 | 8124168 | 2026-12-01, between 04:22 and 04:24 | 48 min 55 s | `06_relative_time_matched_v1.log` | `supervised_relative_time_matched.csv` |
 
 Notes:
 
@@ -73,6 +73,12 @@ Notes:
   (largest change of a ROC-AUC: less than 1e-11; delays, false alarm counts, and recall:
   no change). The table of run 15 replaced the table of run 3. It has the alert rule "mean
   of 100", the event count, and the placebo columns.
+- Runs 16 to 18 started at 2026-12-01 03:31. A status check every 2 minutes gave the
+  completion times. The first `Wall time` of each log (37 to 42 min) is the build of the
+  relative data, before Spark starts. The relative data (about 7.8 GB) was written to `/tmp`
+  and is not in the Kaggle output. The MLflow records are in `results/mlflow/relative_*.db`.
+- Run 16 is the clock gate. Only Mirai and SSL Renegotiation pass it (clock strength below
+  0.65), so the results of runs 17 and 18 are trustworthy only for these two recordings.
 - Run 14 is the test of other settings. Its rows for the division 70/15/15 agree with run 10.
 - The four runs of 2026-11-25 ran at the same time. One status check at 21:03 found all of
   them complete, so the exact completion time of each one was not recorded.
@@ -105,7 +111,7 @@ example Mirai 42 packets and OS Scan 30 packets, rule "mean of 100", target rate
   output of the Kaggle notebooks, folders `baseline/scores`, `supervised/scores`, and
   `confound/scores`. The figure and `auc_by_attack.csv` come from these files.
 - **MLflow records.** Each Kaggle run has a file `mlflow.db` in its output. The records of
-  runs 11 to 15 are in `results/mlflow/` (five `.db` files, with no run files). The record of
+  runs 11 to 18 are in `results/mlflow/` (eight `.db` files, with no run files). The record of
   run 10 is in this repository, in `results/mlflow/baseline/`: the database, the model file
   of each run (`mlruns/`), and a CSV summary. The service can load its models from it. The
   files in `models/pca_baseline/` are copies of the model files of this record.
