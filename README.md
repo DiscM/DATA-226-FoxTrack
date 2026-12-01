@@ -172,6 +172,7 @@ The training runs on Kaggle, because the dataset is already there and a Kaggle N
 | `04_time_confound_test` | Output of notebook 01 | Test if the supervised models learned the time | 27 to 42 minutes |
 | `05_settings_test` | Output of notebook 01 | Train the baseline with other settings | 19 minutes |
 | `06_relative_features` | Output of notebook 01 | Remove the clock from the features, test it, and train the trees again | 3 runs, 49 to 70 min each |
+| `07_flow_gbt` | Dataset `ymirsky/network-attack-dataset-kitsune` (PCAP and label files) | Extract the flow snapshots, train the flow GBT, export it to NumPy | not run yet |
 
 You do not need to run the notebooks to see their results. The folder `notebooks/executed/`
 has each notebook with the output of its Kaggle run. GitHub shows them in the browser.
@@ -211,6 +212,46 @@ The trained Spark pipeline, feature schema hash, threshold, metrics, and MLflow 
 written to the output directory. The split assigns all snapshots from a flow to one
 partition, reducing leakage between train, validation, and test.
 
+#### Training method of the flow GBT
+
+The flow model and its training method come from the `evil_gbt_flow_model` branch
+(Naxodile), in `src/foxtrack/flow_extract.py` and `src/foxtrack/flow.py`.
+
+1. **Flows.** The extractor reads the packets in order and groups them into flows. A TCP or
+   UDP flow is the pair of endpoints (address and port) and the protocol, in both directions.
+   ICMP flows also use the type, code, and identifier. A packet that is not IP makes a
+   layer-2 flow of the two MAC addresses and the EtherType. A flow ends at a TCP RST, or when
+   both sides sent a FIN.
+2. **Snapshots.** A flow gives a snapshot (one row) after 1, 3, 5, 10, 20, and 50 packets,
+   then after each 100 packets, after each 5 seconds of the flow, and when the flow ends. A
+   model can thus decide early in a flow, before the flow ends.
+3. **Features.** Each snapshot has 63 features (`flow_feature_schema.json`, version 2):
+   packet and byte counts in each direction, duration, packets per second, TCP flag counts
+   and the handshake, protocol and port class, TTL, and statistics of the sizes, payloads,
+   and times between packets. The statistics and the payload inspection (application
+   protocol, HTTP method, TLS version, DNS query type, entropy, printable fraction) use the
+   first 8 packets of the flow, and at most 512 payload bytes of each packet. The features
+   contain no IP or MAC address and no clock time.
+4. **Label.** A snapshot is malicious if at least half of the packets of the flow up to
+   that snapshot have the label 1 in the Kitsune label file (`tau = 0.5`).
+5. **Split.** For each recording and each class (a flow is malicious if any snapshot is
+   malicious), the flows are put in order of their first packet. The first 70% of the flows
+   are training, the next 15% validation, and the last 15% test. All snapshots of one flow
+   are in one part, and the test flows come after the training flows in time.
+6. **Model.** Spark MLlib `GBTClassifier`: 30 trees, depth 5, step size 0.1, subsampling
+   rate 0.8, 64 bins, seed 7, logistic loss. Each class gets the weight
+   total / (2 × class count), so benign and malicious snapshots have the same total weight.
+7. **Threshold.** The lowest score at which at most 0.1% of the benign validation
+   snapshots have an alert (`--target-fpr`, default 0.001).
+8. **Evaluation.** Precision, recall, and false positive rate at this threshold, and ROC-AUC
+   and PR-AUC, on the test part. `scripts/export_flow_model.py` adds the test results of
+   each recording.
+9. **Record.** The output folder has the Spark pipeline, `metadata.json` (threshold,
+   metrics, feature schema hash, MLflow run ID), and a copy of the feature schema. MLflow
+   records the parameters and the test metrics in the experiment `flow_gbt`.
+
+Notebook 07 (`notebooks/07_flow_gbt.ipynb`) runs all of these steps on Kaggle.
+
 The dashboard reads the run's validation and held-out test metrics from `data/flow-model`.
 For another output folder, set `FOXTRACK_FLOW_GBT_DIR` and start the service:
 
@@ -220,16 +261,69 @@ uvicorn foxtrack.api.app:app --app-dir src
 ```
 
 The dashboard always offers **PCA baseline** and **Flow GBT** modes. The PCA view remains the
-default; the Flow GBT view reads `metadata.json` and reports test ROC-AUC, PR-AUC, precision,
-recall, false-positive rate, threshold, and snapshot counts by split. It does not load or
-serve the Spark model, and its flow-snapshot metrics are not directly comparable to the
-PCA view's packet-level early-detection results. With no trained flow model, the Flow GBT
-view shows the commands to train one.
+default; the Flow GBT view reports test ROC-AUC, PR-AUC, precision, recall, false-positive
+rate, threshold, snapshot counts by split, and the test results of each recording. Its
+flow-snapshot metrics are not directly comparable to the PCA view's packet-level
+early-detection results. With no trained flow model, the Flow GBT view shows the commands to
+train one.
+
+#### The trained flow model and PCAP upload
+
+`models/flow_gbt/` has a flow GBT trained on the PCAP files of all nine Kitsune recordings
+(4.2 GB, in the Kaggle dataset with the feature files). The service loads it with NumPy
+(`src/foxtrack/flow_serving.py`), so it needs no Spark and no Java. In the Flow GBT view,
+**Score a capture** uploads a PCAP or PCAPNG file (Ethernet), and an optional label file
+(one 0 or 1 for each packet, in the last column, as in the Kitsune dataset). The service
+extracts the flow snapshots, scores them, and deletes the files. It shows the alerts, a chart
+of the highest score over time, and the flows with the highest score. With labels, it also
+shows recall, false alarms, and the delay after the first malicious snapshot. The API is
+`POST /api/flow-gbt/score`. The upload limit is 1,024 MB (`FOXTRACK_MAX_UPLOAD_MB`).
+
+This scores a recorded file. It is not live capture.
+
+How the model was made (2026-12-01, in a cloud session, 4 cores):
+
+| Step | Time | Result |
+|---|---|---|
+| Download and extract the nine PCAP files | about 4 min (extraction 10 to 82 s each) | 1,192,117 flow snapshots, 65% from SSDP Flood |
+| `foxtrack.flow train` | 103 s | 30 trees, threshold 0.521 (false positive rate 0.001 on validation) |
+| `scripts/export_flow_model.py` | about 2 min | `models/flow_gbt/flow_gbt.json`, `results/flow_gbt_test_by_recording.csv` |
+
+The NumPy model gives the same probabilities as Spark on all 1,192,117 snapshots (largest
+difference 1.7e-16). One snapshot has a different alert, because its score is equal to the
+threshold to the last bit.
+
+Test results (the last 15% of the flows of each recording, by start time):
+
+| Recording | Test snapshots | Malicious | Recall | False positive rate | ROC-AUC |
+|---|---|---|---|---|---|
+| SSDP Flood | 104,760 | 104,673 | 100.0% | 0.00% | 1.000 |
+| OS Scan | 19,680 | 19,678 | 99.9% | 0.00% | 1.000 |
+| Mirai | 7,560 | 2,706 | 0.0% | 0.35% | 0.601 |
+| Active Wiretap | 999 | 926 | 94.6% | 8.22% | 0.967 |
+| SSL Renegotiation | 980 | 929 | 44.1% | 0.00% | 0.976 |
+| Fuzzing | 286 | 270 | 100.0% | 0.00% | 1.000 |
+| SYN DoS | 264 | 175 | 100.0% | 0.00% | 1.000 |
+| ARP MitM | 88 | 16 | 87.5% | 0.00% | 0.981 |
+| Video Injection | 80 | 2 | 0.0% | 0.00% | 0.795 |
+
+- **The overall numbers are mostly SSDP Flood and OS Scan.** All test snapshots together give
+  ROC-AUC 0.990 and recall 97.5%, but Mirai has 0% recall, SSL Renegotiation 44%, and Video
+  Injection 0% (2 malicious test snapshots).
+- **The test is on the same nine networks and attacks as the training**, in later flows. It
+  does not show how the model works on a new network.
+- **A Kitsune capture is not a fair demo input.** Most of it was training data. For example,
+  the full Mirai capture gives 57.8% recall and 76 false alarms before the attack.
+- The time-ordered split puts few snapshots in some test parts (80 for Video Injection), so
+  these results are uncertain.
+
+`reports/figures/dashboard_flow_upload.png` shows the view after an upload of the Mirai
+capture with its labels.
 
 ### Repository layout
 
 ```
-notebooks/               the six Kaggle notebooks
+notebooks/               the seven Kaggle notebooks
 notebooks/executed/      the same notebooks with the output of their Kaggle runs
 src/foxtrack/etl.py          CSV to Parquet with Spark
 src/foxtrack/split.py        train, calibration, and test ranges
@@ -241,9 +335,11 @@ src/foxtrack/serving/        the trained detector in NumPy, and the loader for a
 src/foxtrack/flow.py         offline PCAP-to-flow extraction, Spark GBT training, and scoring
 src/foxtrack/flow_feature_schema.json  portable version-2 flow feature schema
 src/foxtrack/flow_extract.py Python PCAP parser and flow feature extractor
+src/foxtrack/flow_serving.py the flow GBT in NumPy, its export from Spark, and capture scoring
 src/foxtrack/demo.py         builds the demo packets from downloaded dataset files
 src/foxtrack/api/            the FastAPI service and the dashboard page
 models/pca_baseline/     nine trained models
+models/flow_gbt/         the flow GBT for PCAP upload (NumPy JSON) and its training metadata
 demo_data/               10,000 packets near each attack start (not in git, see Quick start)
 results/                 result tables, run logs, MLflow record, and RUNS.md
 reports/figures/         figures and dashboard screenshots
