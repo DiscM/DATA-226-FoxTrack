@@ -17,6 +17,8 @@ Feature sets (selected before the evaluation):
                  features, with the jitter features as sign(x) * log(1 + |x|).
                  The log keeps the large value of a new channel but makes the
                  slow fall of the start value much smaller.
+    no_jitter_no_slow  (added after the tree runs 19 to 21) no_jitter, and also
+                 without the 20 other statistics with decay rate 0.01 (80 features).
 
 The training is the same as notebook 02, in NumPy: a scaler (mean and sample
 standard deviation), a PCA with 20 components on the scaled training packets,
@@ -49,6 +51,7 @@ TARGET_FPRS = (1e-2, 1e-3, 1e-4)
 ALERT_RULES = ((1, 1), (3, 5), (10, 20))
 K = 20
 JITTER = {f"f{i}" for i in range(65, 80)}
+SLOW = {f"f{i}" for a, b in ((12, 15), (27, 30), (58, 65), (77, 80), (108, 115)) for i in range(a, b)}
 DRIFT_LIMIT = 0.85
 LATE_FRAC = 0.15
 
@@ -90,6 +93,7 @@ def feature_sets(train: pd.DataFrame, cols: list[str]) -> tuple[dict[str, list[s
         "no_jitter": no_jitter,
         "no_drift": [c for c in no_jitter if drift[c] < DRIFT_LIMIT],
         "log_jitter": [f"log_{c}" if c in JITTER else c for c in cols],
+        "no_jitter_no_slow": [c for c in no_jitter if c not in SLOW],
     }, drift
 
 
