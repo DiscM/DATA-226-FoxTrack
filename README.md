@@ -17,7 +17,7 @@ the PCAP files of the dataset.
 
 - **Known recordings.** The Flow GBT, trained on the flows of all nine recordings, finds
   97.5% of the malicious flow snapshots in the test part, with a false positive rate of 0.43%
-  (ROC-AUC 0.990). These numbers are mostly SSDP Flood and OS Scan. It misses Mirai (0%
+  (ROC-AUC 0.990). These results are mostly SSDP Flood and OS Scan. It misses Mirai (0%
   recall) and finds 44% of SSL Renegotiation ([section 4.1](#41-test-on-later-flows-of-the-same-recordings)).
 - **Early.** When the model gives an alert for a malicious flow, the alert comes at the
   first packet of the flow in 20,111 of 20,126 cases
@@ -417,7 +417,7 @@ Test results (the last 15% of the flows of each recording, by start time):
 | ARP MitM | 88 | 16 | 87.5% | 0.00% | 0.981 |
 | Video Injection | 80 | 2 | 0.0% | 0.00% | 0.795 |
 
-- **The overall numbers are mostly SSDP Flood and OS Scan.** All test snapshots together give
+- **The overall results are mostly SSDP Flood and OS Scan.** All test snapshots together give
   ROC-AUC 0.990 and recall 97.5%, but Mirai has 0% recall, SSL Renegotiation 44%, and Video
   Injection 0% (2 malicious test snapshots).
 - **The test is on the same nine networks and attacks as the training**, in later flows. It
