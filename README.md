@@ -15,7 +15,7 @@ It uses the [Kitsune Network Attack Dataset](https://www.kaggle.com/datasets/ymi
 
 - A model trained on normal traffic only gives a credible early detection for five of nine
   attacks, with zero false alarm events in seven of nine recordings. With other settings
-  the count is four or five, and the detection delay of two attacks changes.
+  the count is three to five, and the detection delay of two attacks changes.
 - Supervised models looked better at first, but they had learned that attacks come near the
   end of each recording, not what an attack looks like. A test confirms this.
 - The system is a proof of concept. It is not ready for a production network.
@@ -479,8 +479,10 @@ mean of 100:
   SSDP Flood and Active Wiretap. For Mirai, the recall stays at 99.6% or more, but the
   threshold changes from 0.13 to 0.87, because the second calibration range has a period of
   unusual benign traffic. The alert thus comes later.
-- **The conclusion that stays:** four or five of nine attacks have a credible detection.
-  The exact delay of an attack depends on the benign traffic that sets the threshold.
+- **The conclusion that stays:** three to five of nine attacks have a credible detection in
+  each tested setting. With the two rules of the main results (3 of 5, and mean of 100), the
+  count is four or five. The exact delay of an attack depends on the benign traffic that
+  sets the threshold.
 
 ### 5. Limits
 
@@ -525,7 +527,7 @@ A production system would need:
 
 1. **A model of normal traffic is the trustworthy method for early detection on this
    dataset.** It detects five of nine attacks with zero false alarm events in the main
-   setting, and four or five with other settings. It cannot learn when attacks occur,
+   setting, and three to five with other settings. It cannot learn when attacks occur,
    because it sees no labels.
 2. **The false alarm rate, not the model score, limits early detection.** A short delay is
    proof of early detection only if false alarms cannot explain it.
