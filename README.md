@@ -196,7 +196,7 @@ partition, reducing leakage between train, validation, and test.
 
 #### Training on Kaggle and the dashboard
 
-The training method is in report section 3.2.
+The training method is in report section 3.3.
 
 Notebook 07 (`notebooks/07_flow_gbt.ipynb`) runs all of the steps of that section on Kaggle. Its Kaggle run
 (run 26 in `results/RUNS.md`, about 11 minutes) made the same model as the one in
@@ -339,7 +339,108 @@ For the flow model, a Python extractor (`dpkt`) reads the PCAP file and the labe
 each recording and writes the flow snapshots to Parquet: 1,192,117 snapshots from the nine
 recordings.
 
-#### 3.2 The flow model
+#### 3.2 Data schema
+
+The project has no application database. The service keeps no data: it reads the model from
+a file, and it deletes each uploaded capture after it scores it. The data is in two Parquet
+datasets, one model file, and the SQLite file of MLflow.
+
+```
+Kaggle dataset: PCAP files, feature CSV files, label files
+   |                                   |
+   | foxtrack.flow extract             | foxtrack.etl (Spark)
+   v                                   v
+flow snapshots (Parquet)           packet features (Parquet)
+   |                                   |
+   | foxtrack.flow train               +--> the first experiments (not in the service)
+   +--> MLflow record (SQLite)
+   v
+model file (JSON) --> service (keeps nothing)
+```
+
+**Packet features** (`<out>/features/attack=<name>/*.parquet`, from `foxtrack.etl`). One row
+for each packet: 21,017,597 rows, 6.4 GB. The first experiments used this dataset. The flow
+model does not use it.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `attack` | string | Recording name. It is the partition folder, not a column in the files. |
+| `idx` | int64 | Position of the packet in the recording, from 0. With `attack`, it is the key. |
+| `label` | int8 | 0 benign, 1 malicious. Joined from the label file on `idx`. |
+| `f0` to `f114` | float32 | The 115 packet features of the dataset. The dataset gives no names. |
+
+`<out>/summary.json` has one entry for each recording: the row count, the malicious count,
+and the attack periods.
+
+**Flow snapshots** (`<flow_dir>/<recording>.parquet`, from `foxtrack.flow extract`). One row
+for each snapshot of a flow: 1,192,117 rows in nine files, 75 columns. This is the input of
+the flow model.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `capture` | string | Recording name |
+| `flow_id` | string | Stable identifier of the flow, a hash of its endpoints and protocol |
+| `snapshot_id` | int64 | Number of the snapshot. With `capture` and `flow_id`, it is the key. |
+| `flow` | string | Readable description: first packet, source -> destination, protocol |
+| `timestamp_ns` | int64 | Time of the last packet in the snapshot, in nanoseconds |
+| `checkpoint` | int64 | The cause of the snapshot: a packet count (1, 3, 5, 10, 20, 50, each 100), 5 seconds of the flow, or the end of the flow |
+| `n_pkts` | int64 | Packets of the flow up to this snapshot |
+| `n_mal_pkts` | int64 | Of those, the packets with the label 1 |
+| `mal_fraction` | double | `n_mal_pkts` / `n_pkts` |
+| `label_binary` | int64 | 1 if `mal_fraction` is 0.5 or more |
+| `label_class` | string | The recording name if `label_binary` is 1, or `benign` |
+| `closed` | bool | The flow has ended (TCP RST, or FIN from both sides) |
+| 63 feature fields | 32 int64, 30 double, 1 bool | The model input, in the table below |
+
+The 63 features are defined in `src/foxtrack/flow_feature_schema.json` (version 2), with a
+formula for each one. The model file has the hash of this file, and the service refuses a
+model with different feature names or a different schema version. The statistics use the first 8 packets of the flow.
+
+| Group | Count | Fields |
+|---|---|---|
+| Volume and rate | 5 | `packet_count`, `bytes_forward`, `bytes_backward`, `flow_duration_ns`, `packets_per_second` |
+| Packet sizes | 8 | `wire_size_forward_` and `wire_size_backward_`: `min`, `max`, `mean`, `std` |
+| Payload sizes | 7 | `payload_forward_` and `payload_backward_`: `min`, `max`, `mean`; `payload_length_total` |
+| Times between packets | 8 | `iat_forward_` and `iat_backward_`: `min_ns`, `max_ns`, `mean_ns`, `std_ns` |
+| TCP flags | 8 | `syn_count`, `ack_count`, `fin_count`, `rst_count`, `psh_count`, `urg_count`, `handshake_completed`, `partial_start` |
+| Protocol and ports | 6 | `protocol`, `port_class_a`, `port_class_b`, `icmp_type`, `icmp_code`, `ethertype` |
+| TTL | 3 | `ttl_min`, `ttl_max`, `ttl_mean` |
+| First packets | 9 | `early_packet_size_` 1, 2, 3, 4, 5, 8; `early_packet_flags_` 1, 4, 8 |
+| Payload content | 9 | `application_protocol`, `dpi_payload_bytes`, `payload_entropy_mean`, `payload_entropy_max`, `payload_printable_fraction`, `payload_byte_diversity`, `http_method`, `tls_version`, `dns_query_type` |
+
+The features contain no IP or MAC address and no clock time.
+
+**The split is not stored.** The training code calculates the part of each flow (train,
+validation, or test) from `capture`, the class of the flow, and the time of its first packet
+(section 3.3, step 5). All snapshots of a flow are in one part.
+
+**MLflow record** (`results/mlflow/flow_gbt.db`, SQLite). These are the standard MLflow
+tables. The file has one run of the experiment `flow_gbt`.
+
+| Table | Rows | Columns in use | Content for the flow model |
+|---|---|---|---|
+| `experiments` | 2 | `experiment_id`, `name`, `artifact_location` | `Default` and `flow_gbt` |
+| `runs` | 1 | `run_uuid`, `experiment_id`, `status`, `start_time`, `end_time`, `artifact_uri` | The training run |
+| `params` | 7 | `run_uuid`, `key`, `value` | `model`, `schema_version`, `seed`, `target_fpr`, `maxIter`, `maxDepth`, `weighting` |
+| `metrics` | 6 | `run_uuid`, `key`, `value`, `timestamp`, `step` | `threshold`, `test_fpr`, `test_precision`, `test_recall`, `test_roc_auc`, `test_pr_auc` |
+| `latest_metrics` | 6 | `run_uuid`, `key`, `value` | The last value of each metric |
+| `tags` | 4 | `run_uuid`, `key`, `value` | Run name and source |
+
+`runs.experiment_id` refers to `experiments`. `params`, `metrics`, `latest_metrics`, and
+`tags` refer to `runs` by `run_uuid`.
+
+**Model file** (`models/flow_gbt/flow_gbt.json`). The service reads only this file.
+
+| Field | Meaning |
+|---|---|
+| `model_type`, `schema_version`, `feature_schema_hash` | Checks that the model and the feature code agree |
+| `feature_names` | The 63 features, in the order of the model input |
+| `trees`, `tree_weights` | The 30 trees. Each tree has the arrays `feature`, `threshold`, `left`, `right`, `value`, with one entry for each node. |
+| `threshold`, `target_validation_fpr` | The alert level, and the false positive rate that set it |
+| `metrics`, `test_by_recording` | The test results that the dashboard shows |
+| `mlflow_run_id` | The `run_uuid` of the training run in the MLflow record |
+
+#### 3.3 The flow model
 
 The flow model and its training method come from the `evil_gbt_flow_model` branch
 (Naxodile), in `src/foxtrack/flow_extract.py` and `src/foxtrack/flow.py`.
@@ -377,7 +478,7 @@ The flow model and its training method come from the `evil_gbt_flow_model` branc
    metrics, feature schema hash, MLflow run ID), and a copy of the feature schema. MLflow
    records the parameters and the test metrics in the experiment `flow_gbt`.
 
-#### 3.3 Measures and checks
+#### 3.4 Measures and checks
 
 - **Recall:** the part of the malicious flow snapshots that have an alert.
 - **False positive rate:** the part of the benign flow snapshots that have an alert.
@@ -441,7 +542,7 @@ for its 1,942 malicious test flows. Active Wiretap has an alert for 6 of 9, with
 Table: `results/flow_leave_one_out.csv`. The model trains on the
 train part of eight recordings, the threshold comes from their validation part, and the test
 is the full ninth recording. Each attack type is in one recording only, so this is a test on an
-attack type that the model did not see. "Credible" is the credibility check of section 3.3
+attack type that the model did not see. "Credible" is the credibility check of section 3.4
 with the alert rule 1 of 1, on the snapshots in time order.
 
 | Recording left out | Recall, same-recording test | Recall, left out | False positive rate, left out | ROC-AUC | First alert after | Credible |
