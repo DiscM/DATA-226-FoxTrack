@@ -54,6 +54,7 @@ def test_health_and_models(client):
 def test_dashboard_page(client):
     page = client.get("/")
     assert page.status_code == 200 and "FoxTrack" in page.text
+    assert "Flow GBT" in page.text and "/api/flow-gbt/results" in page.text
 
 
 def test_predict(client):
@@ -101,6 +102,61 @@ def test_results_table(client):
     assert len(rows) == 1 and rows[0]["delay_packets"] == 42.0 and rows[0]["delay_credible"] is True
     other = client.get("/api/results", params={"alert_rule": "threshold", "target_fpr": 0.001}).json()
     assert other[0]["delay_packets"] is None
+
+
+def test_flow_gbt_default_folder_is_used_without_the_environment_variable(tmp_path, monkeypatch):
+    import foxtrack.api.app as app_module
+
+    monkeypatch.delenv("FOXTRACK_FLOW_GBT_DIR", raising=False)
+    monkeypatch.setattr(app_module, "REPO", tmp_path)
+    app = create_app(tmp_path / "models", tmp_path / "demo", tmp_path / "results.csv")
+    missing = TestClient(app).get("/api/flow-gbt/results")
+    assert missing.status_code == 404 and "No trained flow GBT model" in missing.json()["detail"]
+
+    flow_dir = tmp_path / "data" / "flow-model"
+    flow_dir.mkdir(parents=True)
+    (flow_dir / "metadata.json").write_text(json.dumps({
+        "threshold": 0.5, "target_validation_fpr": 0.001, "split_rows": {"train": 1, "validation": 1, "test": 1},
+        "validation_metrics": {}, "test_metrics": {"roc_auc": 0.9},
+    }), encoding="utf-8")
+    found = TestClient(app).get("/api/flow-gbt/results")
+    assert found.status_code == 200 and found.json()["test_metrics"]["roc_auc"] == 0.9
+
+
+def test_dashboard_always_offers_the_flow_gbt_mode(client):
+    page = client.get("/").text
+    assert '<option value="flow_gbt">Flow GBT</option>' in page
+    assert '<label id="modeControl">' in page
+    assert "No trained flow model is available yet." in page
+
+
+def test_flow_gbt_results_are_optional_and_read_training_metadata(client, tmp_path, monkeypatch):
+    assert client.get("/api/flow-gbt/results").status_code == 404
+
+    flow_dir = tmp_path / "flow-model"
+    flow_dir.mkdir()
+    monkeypatch.setenv("FOXTRACK_FLOW_GBT_DIR", str(flow_dir))
+    metadata = {
+        "model_type": "SparkGBTClassifier",
+        "schema_version": 2,
+        "threshold": 0.75,
+        "target_validation_fpr": 0.001,
+        "split_rows": {"train": 120, "validation": 30, "test": 40},
+        "validation_metrics": {"fpr": 0.001, "precision": 0.8, "recall": 0.7},
+        "test_metrics": {"fpr": 0.002, "precision": 0.9, "recall": 0.8, "roc_auc": 0.95, "pr_auc": 0.93},
+        "mlflow_run_id": "flow-run",
+    }
+    (flow_dir / "metadata.json").write_text(json.dumps(metadata), encoding="utf-8")
+    app = create_app(
+        tmp_path / "models",
+        tmp_path / "demo",
+        tmp_path / "results.csv",
+    )
+    response = TestClient(app).get("/api/flow-gbt/results")
+    assert response.status_code == 200
+    assert response.json()["test_metrics"] == metadata["test_metrics"]
+    assert response.json()["split_rows"] == metadata["split_rows"]
+    assert response.json()["mlflow_run_id"] == "flow-run"
 
 
 # ---- Models from an MLflow record ----
