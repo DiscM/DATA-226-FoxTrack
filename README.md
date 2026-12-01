@@ -190,7 +190,7 @@ demo_data/               10,000 packets near each attack start (not in git, see 
 results/                 result tables, run logs, MLflow record, and RUNS.md
 reports/figures/         figures and dashboard screenshots
 scripts/                 figure script and analysis scripts
-tests/                   83 tests
+tests/                   93 tests
 ```
 
 ---
@@ -501,6 +501,66 @@ mean of 100:
   each tested setting. With the two rules of the main results (3 of 5, and mean of 100), the
   count is four or five. The exact delay of an attack depends on the benign traffic that
   sets the threshold.
+
+#### 4.6 Test of sequential alert rules
+
+Two alert rules were tested to make the alerts come earlier (`src/foxtrack/metrics.py`):
+
+- **CUSUM.** Each score becomes its "surprise" against the calibration packets,
+  -log(p), where p is the part of the calibration scores that are at least as high. In
+  normal traffic the surprise has a mean of 1. The CUSUM adds the surprise minus a reference
+  value (2) and goes back to 0 in normal traffic. A small rise that continues should thus
+  give an early alert.
+- **Adaptive.** Each score is compared with the scores of the 20,000 packets that end 5,000
+  packets before it: (log score - median) / robust scale. A slow change of normal traffic
+  should thus give no false alarm.
+- **Adaptive CUSUM.** The CUSUM of the adaptive values.
+
+The rules ran on the baseline scores of all packets. The exported models of run 9 scored
+the packets again, with NumPy. The plain thresholds of this new scoring agree with the
+Kaggle run (largest relative difference 4.5e-13), and all 108 rows of `baseline_pca.csv`
+are the same. The settings were selected before the test and were not tuned. The results
+are in `results/sequential_rules.csv`. Target false positive rate 0.0001:
+
+| Rule | Credible detections (of 9) | Recordings with zero false alarm events (of 9) |
+|---|---|---|
+| 3 of 5 (main result) | 5 | 7 |
+| Mean of 100 (main result) | 4 | 4 |
+| CUSUM | 3 | 3 |
+| Adaptive | 3 | 2 |
+| Adaptive CUSUM | 2 | 5 |
+
+Credible delays in packets:
+
+| Attack | 3 of 5 | Mean of 100 | CUSUM | Adaptive | Adaptive CUSUM |
+|---|---|---|---|---|---|
+| OS Scan | 31 | 30 | not credible (11,908) | 0 (26 events) | not credible (11,927) |
+| Mirai | 613 | 42 | 44 | 41 (18 events) | 17 (12 events) |
+| SSDP Flood | 4,057 | 4,077 | 4,487 | 424 (3 events) | 4,391 |
+| SSL Renegotiation | 4,229 | 4,035 | 4,314 | not credible | not credible |
+| Active Wiretap | 3,907 | not credible | not credible | not credible | not credible |
+
+**The answer: no new rule is better than the rules of the main results.**
+
+- **CUSUM is late, because normal traffic comes in long bursts.** In a burst, many benign
+  packets have a high score. The CUSUM adds them, so the highest value in the calibration
+  packets is large: about 1,500 for OS Scan and 7,500 for Active Wiretap. The threshold is
+  thus high, and the CUSUM needs thousands of packets to reach it, also for a strong
+  attack. For OS Scan the alert comes after 11,908 packets, not 30.
+- **The adaptive rule gives more false alarm events, not fewer.** The scores of the recent
+  packets vary less than the scores of the calibration packets, so one benign peak gives a
+  large value. For SYN DoS it gives 47 events, the mean of 100 gives 9.
+- **The adaptive CUSUM removes false alarms but also detections.** Five recordings have zero
+  events (Active Wiretap: 0, the mean of 100: 53). But it detects only Mirai and SSDP Flood.
+- **One possible gain, with a setting that was not the main setting.** With a reference value
+  of 1.5, the CUSUM detects SSL Renegotiation after 3,161 packets, with zero false alarm
+  events and 99.3% recall (the mean of 100: 4,035 packets, 2 events, 87.7%). This setting
+  was one of six in a sensitivity test. One good result in six can be chance, so it is not a
+  result of the project. It must be tested on other data.
+
+The short rules work better on this data because they forget a benign burst after 5 or 100
+packets. The service and the notebooks do not use the new rules. The code stays in
+`metrics.py`, with tests, for tests on other data.
 
 ### 5. Limits
 

@@ -190,6 +190,7 @@ def run_fold(
     alert_rules=((1, 1), (3, 5), (10, 20)),
     features: list[str] | None = None,
     smooth_windows=(1, 100),
+    sequential_rules=(),
     **params,
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Train on all captures but ``split.attack``, then test on that capture.
@@ -214,7 +215,7 @@ def run_fold(
     ranking = ranking_metrics(scores, labels)
     grid = evaluate_grid(
         scored["score"].to_numpy()[is_calib], scores, labels,
-        split.onset_in_test, target_fprs, alert_rules, smooth_windows,
+        split.onset_in_test, target_fprs, alert_rules, smooth_windows, sequential_rules,
     )
     rows = [{"attack": split.attack, "model": model_name, **row, **ranking} for row in grid]
     return pd.DataFrame(rows), test

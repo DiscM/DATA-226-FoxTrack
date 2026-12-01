@@ -310,6 +310,111 @@ def placebo_credible_count(benign_scores: np.ndarray, threshold: float, k: int =
     return int(count)
 
 
+# Sequential rules. Each rule changes the score of each packet to a statistic
+# that uses only past packets. The threshold of the statistic comes from the
+# calibration packets, the same as for the moving mean.
+
+
+def robust_center_scale(values: np.ndarray) -> tuple[float, float]:
+    """Median and a robust standard deviation (1.4826 x median absolute deviation)."""
+    values = np.asarray(values, dtype=np.float64)
+    center = float(np.median(values))
+    scale = 1.4826 * float(np.median(np.abs(values - center)))
+    if not scale > 0:
+        scale = float(values.std()) or 1.0
+    return center, scale
+
+
+def cusum(values: np.ndarray, ref: float = 0.5, cap: float | None = None) -> np.ndarray:
+    """One-sided CUSUM: C_i = max(0, C_{i-1} + min(x_i, cap) - ref), with C_0 = 0.
+
+    ``values`` are standardized: 0 is normal, 1 is one standard deviation
+    higher. The sum grows when the values stay more than ``ref``, and it goes
+    back to 0 during normal traffic. A small rise that continues thus gives a
+    large sum, but one high packet gives only ``cap - ref``.
+
+    No loop: with S = cumsum(x - ref), C_i = S_i - min(0, min over j <= i of S_j).
+    """
+    x = np.asarray(values, dtype=np.float64)
+    if cap is not None:
+        x = np.minimum(x, cap)
+    s = np.cumsum(x - ref)
+    return s - np.minimum(np.minimum.accumulate(s), 0.0)
+
+
+def adaptive_values(log_scores: np.ndarray, window: int = 20_000, gap: int = 5_000,
+                    min_periods: int = 2_000, floor: float = 1e-3) -> np.ndarray:
+    """Each value compared with the values before it: (x - median) / robust scale.
+
+    The baseline of packet i is the packets [i - gap - window, i - gap). A slow
+    change of normal traffic is also in the baseline, so it gives no alert. The
+    gap keeps the newest packets out of the baseline, so an attack is not in
+    its own baseline for ``gap`` packets. The scale is the interquartile range
+    / 1.349, not less than ``floor``. Packets with fewer than ``min_periods``
+    baseline packets get 0.
+
+    The baseline is about ``gap + window / 2`` packets old. A drift that is
+    large in that time is thus only partly removed.
+    """
+    import pandas as pd
+
+    x = pd.Series(np.asarray(log_scores, dtype=np.float64))
+    roll = x.rolling(window, min_periods=min_periods)
+    median = roll.median().shift(gap + 1)
+    iqr = (roll.quantile(0.75) - roll.quantile(0.25)).shift(gap + 1)
+    z = (x - median) / np.maximum(iqr / 1.349, floor)
+    return z.fillna(0.0).to_numpy()
+
+
+def surprise(calib_values: np.ndarray, values: np.ndarray) -> np.ndarray:
+    """-log(p), where p is the part of the calibration values that are at least as high.
+
+    p = (number of calibration values >= x, + 1) / (n + 1). For packets that
+    are like the calibration packets, the result has a mean of 1 for any
+    distribution of the score. A heavy tail thus has no effect on the CUSUM.
+    The largest value is log(n + 1).
+    """
+    ordered = np.sort(np.asarray(calib_values, dtype=np.float64))
+    n = ordered.size
+    at_least = n - np.searchsorted(ordered, np.asarray(values, dtype=np.float64), side="left")
+    return -np.log((at_least + 1) / (n + 1))
+
+
+def _cusum_statistic(calib_base: np.ndarray, test_base: np.ndarray, ref: float):
+    both = cusum(surprise(calib_base, np.concatenate((calib_base, test_base))), ref)
+    return both[: calib_base.size], both[calib_base.size:]
+
+
+def cusum_rule(ref: float = 2.0):
+    """CUSUM of the surprise of each score (``surprise``, mean 1 in normal traffic).
+
+    A packet adds to the sum when its surprise is more than ``ref``: for
+    ref = 2, when it is in the top exp(-2) = 13.5% of the calibration scores.
+    """
+    def statistic(calib: np.ndarray, test: np.ndarray):
+        return _cusum_statistic(np.asarray(calib, dtype=np.float64), np.asarray(test, dtype=np.float64), ref)
+    return f"cusum {ref:g}", statistic
+
+
+def _adaptive_both(calib, test, window, gap, min_periods):
+    both = adaptive_values(np.log1p(np.maximum(np.concatenate((calib, test)), 0)), window, gap, min_periods)
+    return both[: len(calib)], both[len(calib):]
+
+
+def adaptive_rule(window: int = 20_000, gap: int = 5_000, min_periods: int = 2_000):
+    """log(1 + score) compared with the recent scores before it (``adaptive_values``)."""
+    def statistic(calib: np.ndarray, test: np.ndarray):
+        return _adaptive_both(calib, test, window, gap, min_periods)
+    return "adaptive", statistic
+
+
+def adaptive_cusum_rule(ref: float = 2.0, window: int = 20_000, gap: int = 5_000, min_periods: int = 2_000):
+    """CUSUM of the surprise of the adaptive values: both methods together."""
+    def statistic(calib: np.ndarray, test: np.ndarray):
+        return _cusum_statistic(*_adaptive_both(calib, test, window, gap, min_periods), ref)
+    return f"adaptive cusum {ref:g}", statistic
+
+
 def evaluate_grid(
     calib_scores: np.ndarray,
     test_scores: np.ndarray,
@@ -318,6 +423,7 @@ def evaluate_grid(
     target_fprs=(1e-2, 1e-3, 1e-4),
     alert_rules=((1, 1), (3, 5), (10, 20)),
     smooth_windows=(1, 100),
+    sequential_rules=(),
 ) -> list[dict]:
     """Evaluate one capture for each threshold and each alert rule.
 
@@ -329,6 +435,9 @@ def evaluate_grid(
     and a moving mean of the score (each window more than 1 in
     ``smooth_windows``). The threshold for a moving mean comes from the moving
     mean of the calibration packets, so its unit is different.
+
+    ``sequential_rules`` are (name, statistic) pairs, for example from
+    ``cusum_rule`` or ``adaptive_rule``. Their rows have smooth_window = 0.
     """
     calib_scores = np.asarray(calib_scores, dtype=np.float64)
     test_scores = np.asarray(test_scores, dtype=np.float64)
@@ -345,4 +454,12 @@ def evaluate_grid(
                 rows.append({"target_fpr": fpr, "alert_rule": alert_rule_name(k, n, window),
                              "smooth_window": window, **result,
                              "placebo_credible": placebo, "placebo_starts": len(PLACEBO_FRACTIONS)})
+    for name, statistic in sequential_rules:
+        calib, test = statistic(calib_scores, test_scores)
+        for fpr in target_fprs:
+            threshold = float(np.quantile(calib, 1 - fpr))
+            result = onset_evaluation(test, labels, onset, threshold)
+            placebo = placebo_credible_count(test[:onset], threshold)
+            rows.append({"target_fpr": fpr, "alert_rule": name, "smooth_window": 0, **result,
+                         "placebo_credible": placebo, "placebo_starts": len(PLACEBO_FRACTIONS)})
     return rows
