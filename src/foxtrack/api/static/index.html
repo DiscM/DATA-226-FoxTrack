@@ -55,6 +55,10 @@
   th { color: var(--ink-2); font-weight: 600; font-size: 12px; }
   tr.current td { font-weight: 650; }
   .muted { color: var(--muted); }
+  input[type=file] { font: inherit; color: var(--ink-2); }
+  .upload { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; margin: 8px 0 12px; }
+  .note-box { color: var(--ink-2); font-size: 12px; border-left: 3px solid var(--warning); padding: 4px 10px; margin: 0 0 12px; }
+  td.flowname { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
   td .tag { color: var(--muted); font-weight: 400; font-size: 12px; margin-left: 6px; }
   .section { margin-top: 20px; }
   .error { color: var(--critical); font-weight: 600; }
@@ -125,6 +129,36 @@ python -m foxtrack.flow train --dataset-dir data/flow-parquet --output-dir data/
       <div class="tiles" id="flowMetrics"></div>
       <h2>Snapshot counts by partition</h2>
       <div class="tablewrap"><table id="flowSplits"><thead></thead><tbody></tbody></table></div>
+      <div id="flowByRecordingBox" hidden>
+        <h2 style="margin-top:14px">Test results for each recording</h2>
+        <p class="sub" style="margin-bottom:6px">The overall numbers are mostly SSDP Flood and OS Scan, which have most of the test snapshots. Look at each recording.</p>
+        <div class="tablewrap"><table id="flowByRecording"><thead></thead><tbody></tbody></table></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="section card" id="uploadPanel" hidden>
+    <h2>Score a capture</h2>
+    <p class="sub" style="margin-bottom:8px">Upload a recorded PCAP or PCAPNG file (Ethernet). The service extracts the flow snapshots, scores them with the Flow GBT, and deletes the file. A label file is optional: one 0 or 1 for each packet, in the last column, as in the Kitsune dataset.</p>
+    <p class="note-box">The model was trained on the nine Kitsune captures. A Kitsune capture is thus not a fair test: most of it was training data. This is a recorded file, not live capture.</p>
+    <form id="uploadForm" class="upload">
+      <label>Capture (.pcap, .pcapng) <input type="file" id="pcapFile" accept=".pcap,.pcapng,.cap" required></label>
+      <label>Labels (.csv, optional) <input type="file" id="labelFile" accept=".csv,.txt"></label>
+      <button id="scoreBtn" type="submit">Score capture</button>
+    </form>
+    <p id="uploadStatus" class="sub" role="status" style="margin:0 0 8px"></p>
+    <div id="uploadResult" hidden>
+      <div class="tiles" id="uploadTiles"></div>
+      <h2 id="uploadChartTitle">Highest flow score over time</h2>
+      <div class="plot"><svg id="uploadChart" viewBox="0 0 1080 300" role="img" aria-labelledby="uploadChartTitle"></svg></div>
+      <div class="key">
+        <span><i style="width:18px;border-top:2px solid var(--series)"></i>Highest snapshot score in the interval</span>
+        <span><i style="width:18px;border-top:1.5px dashed var(--ink-2)"></i>Alert threshold</span>
+        <span><i style="width:3px;height:12px;background:var(--critical)"></i>Interval with an alert</span>
+        <span id="uploadKeyLabels" hidden><i style="width:14px;height:12px;background:var(--attack-band);border:1px solid var(--border)"></i>Malicious snapshots (labels)</span>
+      </div>
+      <h2 style="margin-top:14px">Flows with the highest score</h2>
+      <div class="tablewrap"><table id="uploadFlows"><thead></thead><tbody></tbody></table></div>
     </div>
   </div>
 </main>
@@ -359,13 +393,107 @@ function showFlowResults() {
   }));
 }
 
+const TITLES = { active_wiretap: "Active Wiretap", arp_mitm: "ARP MitM", fuzzing: "Fuzzing", mirai_botnet: "Mirai",
+  os_scan: "OS Scan", ssdp_flood: "SSDP Flood", ssl_renegotiation: "SSL Renegotiation", syn_dos: "SYN DoS", video_injection: "Video Injection" };
+const pct = (v, d = 1) => v === null || v === undefined ? "–" : (100 * v).toFixed(d) + "%";
+function fillTable(table, head, rows) {
+  const tr = document.createElement("tr");
+  head.forEach((h) => { const th = document.createElement("th"); th.textContent = h; tr.append(th); });
+  table.tHead.replaceChildren(tr);
+  table.tBodies[0].replaceChildren(...rows.map((cells) => {
+    const row = document.createElement("tr");
+    cells.forEach(([text, cls]) => { const td = document.createElement("td"); td.textContent = text; if (cls) td.className = cls; row.append(td); });
+    return row;
+  }));
+}
+function showFlowByRecording() {
+  const rows = (flowResults && flowResults.test_by_recording) || [];
+  $("flowByRecordingBox").hidden = !rows.length;
+  fillTable($("flowByRecording"), ["Recording", "Test snapshots", "Malicious", "Recall", "False positive rate", "ROC-AUC"],
+    rows.map((r) => [[TITLES[r.recording] || r.recording], [fmt(r.test_snapshots)], [fmt(r.malicious_snapshots)],
+      [pct(r.recall)], [pct(r.false_positive_rate, 2)], [r.roc_auc === null ? "–" : Number(r.roc_auc).toFixed(3)]]));
+}
+const secs = (v) => v === null || v === undefined ? "–" : (v < 100 ? v.toFixed(2) : fmt(Math.round(v))) + " s";
+function tile(name, value, note) {
+  const t = document.createElement("div"); t.className = "tile";
+  const a = document.createElement("div"); a.className = "name"; a.textContent = name;
+  const b = document.createElement("div"); b.className = "value"; b.textContent = value;
+  const c = document.createElement("div"); c.className = "note"; c.textContent = note || "";
+  t.append(a, b, c); return t;
+}
+function drawUpload(r) {
+  const svg = $("uploadChart"); svg.replaceChildren();
+  const W = 1080, H = 300, m = { l: 56, r: 16, t: 12, b: 50 }, pw = W - m.l - m.r, ph = H - m.t - m.b;
+  const tl = r.timeline, n = tl.t.length, end = tl.t[n - 1] + tl.width;
+  const x = (v) => m.l + (end > 0 ? v / end : 0) * pw, y = (v) => m.t + ph - v * ph;
+  if (tl.malicious) tl.malicious.forEach((c, i) => { if (c > 0) svg.append(el("rect", { x: x(tl.t[i]), y: m.t, width: Math.max(1, x(tl.t[i] + tl.width) - x(tl.t[i])), height: ph, fill: "var(--attack-band)" })); });
+  [0, 0.25, 0.5, 0.75, 1].forEach((v) => {
+    svg.append(el("line", { x1: m.l, x2: m.l + pw, y1: y(v), y2: y(v), stroke: "var(--grid)", "stroke-width": 1 }));
+    svg.append(el("text", { x: m.l - 8, y: y(v) + 4, "text-anchor": "end" }, v.toFixed(2)));
+  });
+  for (let k = 0; k <= 5; k++) {
+    const v = end * k / 5;
+    svg.append(el("text", { x: x(v), y: m.t + ph + 16, "text-anchor": "middle" }, v < 100 ? v.toFixed(1) : fmt(Math.round(v))));
+  }
+  svg.append(el("text", { x: m.l + pw / 2, y: H - 6, "text-anchor": "middle", class: "lbl" }, "Seconds from the start of the capture"));
+  svg.append(el("line", { x1: m.l, x2: m.l + pw, y1: y(r.threshold), y2: y(r.threshold), stroke: "var(--ink-2)", "stroke-width": 1.5, "stroke-dasharray": "5 4" }));
+  const pts = [];
+  tl.max_score.forEach((v, i) => { if (tl.snapshots[i] > 0) pts.push(x(tl.t[i] + tl.width / 2).toFixed(1) + "," + y(v).toFixed(1)); });
+  svg.append(el("polyline", { points: pts.join(" "), fill: "none", stroke: "var(--series)", "stroke-width": 2, "stroke-linejoin": "round" }));
+  let d = "";
+  tl.alerts.forEach((a, i) => { if (a > 0) { const xx = x(tl.t[i] + tl.width / 2).toFixed(1); d += `M${xx},${m.t + ph + 22}v8`; } });
+  svg.append(el("path", { d, stroke: "var(--critical)", "stroke-width": 2 }));
+}
+function showUpload(r) {
+  const tiles = [
+    tile("Packets", fmt(r.packets), "in " + secs(r.duration_s)),
+    tile("Flow snapshots", fmt(r.snapshots), fmt(r.flows) + " flows"),
+    tile("Snapshots with an alert", fmt(r.alerts), fmt(r.flows_with_alert) + " flows"),
+    tile("First alert", secs(r.first_alert_s), "from the start of the capture"),
+  ];
+  if (r.labels) {
+    const L = r.labels;
+    tiles.push(tile("Recall (labels)", pct(L.recall), fmt(L.malicious_snapshots) + " malicious snapshots"));
+    tiles.push(tile("False alarms (labels)", fmt(L.false_alarms), pct(L.false_positive_rate, 2) + " of benign snapshots; " + fmt(L.false_alarms_before_attack) + " before the attack"));
+    tiles.push(tile("Delay after the first malicious snapshot", secs(L.delay_s), "first malicious at " + secs(L.first_malicious_s)));
+  }
+  $("uploadTiles").replaceChildren(...tiles);
+  $("uploadKeyLabels").hidden = !r.labels;
+  drawUpload(r);
+  fillTable($("uploadFlows"), ["Flow (first packet: source -> destination)", "Highest score", "Snapshots", "With an alert", "Packets", "First seen", "First alert"],
+    r.top_flows.map((f) => [[f.flow, "flowname"], [f.max_score.toFixed(3)], [fmt(f.snapshots)], [fmt(f.alerts)], [fmt(f.packets)], [secs(f.first_seen_s)], [secs(f.first_alert_s)]]));
+  $("uploadResult").hidden = false;
+}
+async function scoreUpload(ev) {
+  ev.preventDefault();
+  const file = $("pcapFile").files[0];
+  if (!file) return;
+  const body = new FormData();
+  body.append("pcap", file);
+  if ($("labelFile").files[0]) body.append("labels", $("labelFile").files[0]);
+  $("scoreBtn").disabled = true; $("uploadResult").hidden = true;
+  $("uploadStatus").textContent = "Uploading and scoring " + file.name + " (" + fmt(Math.round(file.size / 1048576)) + " MB). A large capture can take a minute.";
+  const started = performance.now();
+  try {
+    const res = await fetch("/api/flow-gbt/score", { method: "POST", body });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.detail || res.statusText);
+    $("uploadStatus").textContent = data.file + ": scored in " + ((performance.now() - started) / 1000).toFixed(1) + " s.";
+    showUpload(data);
+  } catch (e) {
+    $("uploadStatus").textContent = "";
+    $("error").textContent = "Cannot score the capture: " + e.message;
+  } finally { $("scoreBtn").disabled = false; }
+}
+
 function showMode() {
   const flowMode = $("mode").value === "flow_gbt";
   $("baselineControls").hidden = flowMode;
   $("baselineView").hidden = flowMode;
   $("flowPanel").hidden = !flowMode;
+  $("uploadPanel").hidden = !flowMode || !(flowResults && flowResults.upload_available);
   $("error").textContent = "";
-  if (flowMode) showFlowResults();
+  if (flowMode) { showFlowResults(); showFlowByRecording(); }
   else load();
 }
 
@@ -415,6 +543,7 @@ $("plot").addEventListener("keydown", (e) => {
 });
 
 $("mode").addEventListener("change", showMode);
+$("uploadForm").addEventListener("submit", scoreUpload);
 $("model").addEventListener("change", () => { fillSettings(); load(); });
 $("rule").addEventListener("change", load);
 $("fpr").addEventListener("change", load);

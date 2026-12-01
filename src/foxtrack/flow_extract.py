@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import csv
 import hashlib
+import ipaddress
 import json
 import math
 import struct
@@ -63,6 +64,7 @@ class _FlowState:
     snapshot_id: int = 0
     last_time_snapshot_ns: int = 0
     last_periodic_packet_snapshot: int = 0
+    description: str = ""
 
 
 @lru_cache(maxsize=1)
@@ -483,6 +485,7 @@ def _snapshot(state: _FlowState, attack_name: str, tau: float, checkpoint: int, 
         "partial_start": state.partial_start,
         "closed": closed,
         "capture": attack_name,
+        "flow": state.description,
     })
     return row
 
@@ -503,6 +506,7 @@ def _new_state(packet: _ParsedPacket, flow_id: str, timestamp_ns: int, wire_leng
         malicious_packets=int(label != 0),
         partial_start=packet.protocol == 6 and not syn_without_ack and flags != 0,
         last_time_snapshot_ns=timestamp_ns,
+        description=describe_flow(packet),
     )
     state.records.append(_packet_record(packet, timestamp_ns, wire_length, direction))
     state.fin_seen[0] = bool(flags & 0x01)
@@ -596,7 +600,36 @@ def extract_pcap(
         raise ValueError(f"{path}: {packet_index} packets do not match {len(labels)} labels")
     if not rows:
         raise ValueError(f"{path}: flow extraction returned no snapshots")
-    return pd.DataFrame(rows)
+    frame = pd.DataFrame(rows)
+    frame.attrs["packets"] = packet_index
+    return frame
+
+
+PROTOCOLS = {1: "ICMP", 6: "TCP", 17: "UDP", 58: "ICMPv6"}
+
+
+def _address(raw: bytes) -> str:
+    if len(raw) == 6:
+        return ":".join(f"{b:02x}" for b in raw)
+    return str(ipaddress.ip_address(raw))
+
+
+def describe_flow(packet: _ParsedPacket) -> str:
+    """Readable name of a flow, from its first packet: source -> destination and protocol."""
+    key = packet.key
+    if key[0] == "l2":
+        a, b = key[1], key[2]
+        return f"{_address(a)} <-> {_address(b)} (EtherType 0x{key[3]:04x})"
+    if key[0] == "icmp":
+        a, b = key[1], key[2]
+        return f"{_address(a)} <-> {_address(b)} {PROTOCOLS.get(key[6], key[6])} type {key[3]}"
+    (src_ip, src_port) = packet.source
+    a, b = key[1], key[2]
+    dst_ip, dst_port = b if a == packet.source else a
+    name = PROTOCOLS.get(packet.protocol, f"IP protocol {packet.protocol}")
+    if packet.protocol in (6, 17):
+        return f"{_address(src_ip)}:{src_port} -> {_address(dst_ip)}:{dst_port} {name}"
+    return f"{_address(src_ip)} -> {_address(dst_ip)} {name}"
 
 
 def _stable_flow_id(key: tuple) -> str:
