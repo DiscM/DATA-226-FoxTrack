@@ -12,6 +12,7 @@ as for the baseline. The results are thus comparable.
 
 from __future__ import annotations
 
+import numpy as np
 import pandas as pd
 
 from foxtrack.anomaly import feature_columns
@@ -21,7 +22,7 @@ from foxtrack.split import OnsetSplit
 
 def build_training_sample(
     spark, parquet_root, summary: list[dict], n_per_class: int = 50_000, seed: int = 7,
-    benign_period: str = "all", min_benign: int = 1000,
+    benign_period: str = "all", min_benign: int = 1000, attack_span: int | None = None,
 ):
     """Random sample of each capture: at most ``n_per_class`` benign and malicious packets.
 
@@ -33,6 +34,13 @@ def build_training_sample(
         and malicious packets then come from the same time in the capture, so
         the model cannot use the time as a sign of an attack. A capture with
         fewer than ``min_benign`` benign packets in the attack period is not used.
+
+    attack_span: if set, use only malicious packets from the first
+        ``attack_span`` packets after the attack start. With
+        benign_period="attack", the benign packets also come from that range.
+        Use it with relative features (``foxtrack.relative``): later in a long
+        attack the baseline contains the attack, and the packets of the
+        attack no longer look different.
     """
     from pyspark.sql import functions as F
 
@@ -42,13 +50,20 @@ def build_training_sample(
     for row in summary:
         df = spark.read.parquet(f"{parquet_root}/features/attack={row['attack']}")
         benign = df.where(F.col("label") == 0)
-        n_benign = row["rows"] - row["malicious"]
+        malicious = df.where(F.col("label") == 1)
+        n_benign, n_malicious = row["rows"] - row["malicious"], row["malicious"]
+        if attack_span is not None and row["first_attack_idx"] is not None:
+            in_span = F.col("idx") < row["first_attack_idx"] + attack_span
+            malicious = malicious.where(in_span)
+            n_malicious = malicious.count()
+            if benign_period == "attack":
+                benign = benign.where(in_span)
         if benign_period == "attack":
             benign = benign.where(F.col("idx") >= row["first_attack_idx"])
             n_benign = benign.count()
             if n_benign < min_benign:
                 continue
-        for part, count in ((benign, n_benign), (df.where(F.col("label") == 1), row["malicious"])):
+        for part, count in ((benign, n_benign), (malicious, n_malicious)):
             if count == 0:
                 continue
             if count > n_per_class:
@@ -69,6 +84,9 @@ def build_clock_sample(spark, parquet_root, summary: list[dict], n_per_class: in
     label = 1 for the last ``late_frac`` of the benign period, 0 for the
     packets before that. No attack packet is in this sample. A model that can
     predict this label has learned a clock, not an attack.
+
+    The label boundary is at the same position for raw and relative features
+    (``foxtrack.relative``), so the two clock tests are comparable.
     """
     from pyspark.sql import functions as F
 
@@ -77,7 +95,9 @@ def build_clock_sample(spark, parquet_root, summary: list[dict], n_per_class: in
         onset = row["first_attack_idx"]
         cut = int(onset * (1 - late_frac))
         df = spark.read.parquet(f"{parquet_root}/features/attack={row['attack']}").where(F.col("idx") < onset)
-        for label, part, count in ((0, df.where(F.col("idx") < cut), cut), (1, df.where(F.col("idx") >= cut), onset - cut)):
+        first = row.get("first_idx", 0)  # relative features remove the first rows
+        early, late = df.where(F.col("idx") < cut), df.where(F.col("idx") >= cut)
+        for label, part, count in ((0, early, cut - first), (1, late, onset - cut)):
             if count > n_per_class:
                 part = part.sample(fraction=min(1.0, 1.1 * n_per_class / count), seed=seed).limit(n_per_class)
             parts.append(part.withColumn("label", F.lit(label).cast("byte")).withColumn("attack", F.lit(row["attack"])))
@@ -119,6 +139,21 @@ def clock_fold_auc(clock_assembled, attack: str, **params) -> float:
     held = model.transform(clock_assembled.where(F.col("attack") == attack))
     out = held.select("label", vector_to_array("probability")[1].alias("score")).toPandas()
     return float(roc_auc_score(out["label"], out["score"]))
+
+
+def clock_gate(clock_auc: pd.DataFrame, limit: float = 0.65) -> pd.DataFrame:
+    """Add ``clock_strength`` and ``clock_free`` to a table of clock ROC-AUC values.
+
+    A ROC-AUC far below 0.5 is also a clock: the model ranks early and late
+    packets in the opposite order (SSL Renegotiation has 0.12 on the raw
+    features). The strength is thus max(AUC, 1 - AUC). 0.5 means no clock.
+    ``clock_free`` is True when the strength is less than ``limit``.
+    """
+    out = clock_auc.copy()
+    auc = out["clock_roc_auc"]
+    out["clock_strength"] = np.maximum(auc, 1 - auc)
+    out["clock_free"] = out["clock_strength"] < limit
+    return out
 
 
 def make_estimator(name: str, seed: int = 7, **params):

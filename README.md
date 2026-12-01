@@ -166,6 +166,7 @@ The training runs on Kaggle, because the dataset is already there and a Kaggle N
 | `03_supervised_leave_one_out` | Output of notebook 01 | Train and evaluate the supervised models | 48 minutes |
 | `04_time_confound_test` | Output of notebook 01 | Test if the supervised models learned the time | 27 to 42 minutes |
 | `05_settings_test` | Output of notebook 01 | Train the baseline with other settings | 19 minutes |
+| `06_relative_features` | Output of notebook 01 | Remove the clock from the features, test it, and train the trees again | not run yet |
 
 You do not need to run the notebooks to see their results. The folder `notebooks/executed/`
 has each notebook with the output of its Kaggle run. GitHub shows them in the browser.
@@ -173,12 +174,13 @@ has each notebook with the output of its Kaggle run. GitHub shows them in the br
 ### Repository layout
 
 ```
-notebooks/               the five Kaggle notebooks
+notebooks/               the six Kaggle notebooks
 notebooks/executed/      the same notebooks with the output of their Kaggle runs
 src/foxtrack/etl.py          CSV to Parquet with Spark
 src/foxtrack/split.py        train, calibration, and test ranges
 src/foxtrack/anomaly.py      baseline model: scaler and PCA (Spark MLlib)
-src/foxtrack/supervised.py   logistic regression and gradient-boosted trees
+src/foxtrack/supervised.py   logistic regression and gradient-boosted trees, clock test and clock gate
+src/foxtrack/relative.py     relative features: each feature compared with the traffic before it
 src/foxtrack/metrics.py      delay, alert rules, false alarm events, credibility, placebo
 src/foxtrack/serving/        the trained detector in NumPy, and the loader for an MLflow record
 src/foxtrack/demo.py         builds the demo packets from downloaded dataset files
@@ -188,7 +190,7 @@ demo_data/               10,000 packets near each attack start (not in git, see 
 results/                 result tables, run logs, MLflow record, and RUNS.md
 reports/figures/         figures and dashboard screenshots
 scripts/                 figure script and analysis scripts
-tests/                   69 tests
+tests/                   83 tests
 ```
 
 ---
@@ -418,6 +420,22 @@ result became better.
 
 A third test removed the 10 most important clock features. It did not correct the problem,
 because the time information is in many features.
+
+**Next test: relative features (notebook 06, not run yet).** Notebook 06 changes each
+feature to its difference from the traffic before it:
+`z = (x - mean of the baseline) / scale of the baseline`, where the baseline is the 50,000
+packets that end 20,000 packets before the packet (`src/foxtrack/relative.py`). A slow change
+(the clock) is in the baseline too, so it goes away. A sudden change (an attack start) stays.
+The clock test then runs again on the relative features as a gate: a clock strength,
+max(ROC-AUC, 1 - ROC-AUC), below 0.65 means that the clock is gone. Only then are the
+supervised results on these features trustworthy. The trees are then trained again, with
+standard and with time-matched training. On synthetic data with a clock, the clock strength
+goes from more than 0.9 to near 0.5 (`tests/test_clock_gate.py`). The real result is not
+known until notebook 06 runs.
+
+The method has a cost: after the first 20,000 packets of an attack, the baseline starts to
+contain the attack, and a long attack becomes less visible. The method thus suits early
+detection, and packet recall of a long attack will be lower.
 
 This result applies to any dataset where each recording has one attack at the end. A
 supervised model can learn the position and not the attack, and a standard evaluation does
