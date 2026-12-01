@@ -59,6 +59,9 @@ dataset `ymirsky/network-attack-dataset-kitsune` (notebook 01) or the output of 
 | 14 | `foxtrack-05-settings-test` | 1 | 445264e | 2026-11-25 21:03 or before | 18 min 51 s | `05_settings_test_v1.log` | `settings_test.csv`, `settings_test_summary.csv` |
 | 15 | `foxtrack-03-supervised-leave-one-out` | 2 | 410c951 | 2026-11-30 04:15 | 50 min 22 s | `03_supervised_v2.log` | `supervised_leave_one_out.csv` |
 
+Notebook 06 (`06_relative_features`) has no run yet. Run it three times, with `VARIANT` set to
+`clock`, `standard`, and `time_matched`, and add each run to this table.
+
 Notes:
 
 - Run times are the `Wall time` lines of the log (the sum, if the log has two).
