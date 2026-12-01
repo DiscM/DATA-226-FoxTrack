@@ -54,6 +54,7 @@ def test_health_and_models(client):
 def test_dashboard_page(client):
     page = client.get("/")
     assert page.status_code == 200 and "FoxTrack" in page.text
+    assert "Flow GBT" in page.text and "/api/flow-gbt/results" in page.text
 
 
 def test_predict(client):
@@ -101,6 +102,35 @@ def test_results_table(client):
     assert len(rows) == 1 and rows[0]["delay_packets"] == 42.0 and rows[0]["delay_credible"] is True
     other = client.get("/api/results", params={"alert_rule": "threshold", "target_fpr": 0.001}).json()
     assert other[0]["delay_packets"] is None
+
+
+def test_flow_gbt_results_are_optional_and_read_training_metadata(client, tmp_path, monkeypatch):
+    assert client.get("/api/flow-gbt/results").status_code == 404
+
+    flow_dir = tmp_path / "flow-model"
+    flow_dir.mkdir()
+    monkeypatch.setenv("FOXTRACK_FLOW_GBT_DIR", str(flow_dir))
+    metadata = {
+        "model_type": "SparkGBTClassifier",
+        "schema_version": 2,
+        "threshold": 0.75,
+        "target_validation_fpr": 0.001,
+        "split_rows": {"train": 120, "validation": 30, "test": 40},
+        "validation_metrics": {"fpr": 0.001, "precision": 0.8, "recall": 0.7},
+        "test_metrics": {"fpr": 0.002, "precision": 0.9, "recall": 0.8, "roc_auc": 0.95, "pr_auc": 0.93},
+        "mlflow_run_id": "flow-run",
+    }
+    (flow_dir / "metadata.json").write_text(json.dumps(metadata), encoding="utf-8")
+    app = create_app(
+        tmp_path / "models",
+        tmp_path / "demo",
+        tmp_path / "results.csv",
+    )
+    response = TestClient(app).get("/api/flow-gbt/results")
+    assert response.status_code == 200
+    assert response.json()["test_metrics"] == metadata["test_metrics"]
+    assert response.json()["split_rows"] == metadata["split_rows"]
+    assert response.json()["mlflow_run_id"] == "flow-run"
 
 
 # ---- Models from an MLflow record ----

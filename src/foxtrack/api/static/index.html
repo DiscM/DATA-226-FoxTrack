@@ -18,6 +18,7 @@
     }
   }
   * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
   body { margin: 0; background: var(--page); color: var(--ink); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
   main { max-width: 1120px; margin: 0 auto; padding: 24px 16px 48px; }
   h1 { font-size: 22px; margin: 0; }
@@ -65,40 +66,57 @@
   <p class="sub">Early attack detection on network traffic. The detector learns the normal traffic of a network and gives an alert when the traffic changes.</p>
 
   <div class="controls">
+    <label id="modeControl" hidden>Dashboard mode
+      <select id="mode">
+        <option value="baseline">PCA baseline</option>
+      </select>
+    </label>
+  </div>
+  <div class="controls" id="baselineControls">
     <label>Recording <select id="model"></select></label>
     <label>Alert rule <select id="rule"></select></label>
     <label>Target false positive rate <select id="fpr"></select></label>
     <button id="play" type="button">Replay</button>
   </div>
-  <p id="source" class="sub" style="margin:-6px 0 14px"></p>
   <p id="error" class="error" role="alert"></p>
 
-  <div class="card">
-    <div id="status" class="status" role="status"><span class="icon" aria-hidden="true">✓</span><span id="statusText">Loading</span></div>
-    <div class="tiles">
-      <div class="tile"><div class="name">Detection delay</div><div class="value" id="tDelay">–</div><div class="note" id="tDelayNote"></div></div>
-      <div class="tile"><div class="name">False alarm events before the attack</div><div class="value" id="tEvents">–</div><div class="note" id="tEventsNote"></div></div>
-      <div class="tile"><div class="name">Malicious packets with an alert</div><div class="value" id="tRecall">–</div><div class="note" id="tRecallNote"></div></div>
-      <div class="tile"><div class="name">Packets replayed</div><div class="value" id="tSeen">–</div><div class="note" id="tSeenNote"></div></div>
+  <div id="baselineView">
+    <p id="source" class="sub" style="margin:-6px 0 14px"></p>
+    <div class="card">
+      <div id="status" class="status" role="status"><span class="icon" aria-hidden="true">✓</span><span id="statusText">Loading</span></div>
+      <div class="tiles">
+        <div class="tile"><div class="name">Detection delay</div><div class="value" id="tDelay">–</div><div class="note" id="tDelayNote"></div></div>
+        <div class="tile"><div class="name">False alarm events before the attack</div><div class="value" id="tEvents">–</div><div class="note" id="tEventsNote"></div></div>
+        <div class="tile"><div class="name">Malicious packets with an alert</div><div class="value" id="tRecall">–</div><div class="note" id="tRecallNote"></div></div>
+        <div class="tile"><div class="name">Packets replayed</div><div class="value" id="tSeen">–</div><div class="note" id="tSeenNote"></div></div>
+      </div>
+
+      <h2 id="chartTitle">Detector score</h2>
+      <div class="plot" id="plot" tabindex="0" aria-label="Detector score for each packet near the attack start. Use the left and right arrow keys to read values.">
+        <svg id="chart" viewBox="0 0 1080 360" role="img" aria-labelledby="chartTitle"></svg>
+        <div class="tip" id="tip"></div>
+      </div>
+      <div class="key">
+        <span><i style="width:18px;border-top:2px solid var(--series)"></i>Detector score</span>
+        <span><i style="width:18px;border-top:1.5px dashed var(--ink-2)"></i>Alert threshold</span>
+        <span><i style="width:3px;height:12px;background:var(--critical)"></i>Packet with an alert</span>
+        <span><i style="width:14px;height:12px;background:var(--attack-band);border:1px solid var(--border)"></i>Attack period (label of the dataset)</span>
+      </div>
     </div>
 
-    <h2 id="chartTitle">Detector score</h2>
-    <div class="plot" id="plot" tabindex="0" aria-label="Detector score for each packet near the attack start. Use the left and right arrow keys to read values.">
-      <svg id="chart" viewBox="0 0 1080 360" role="img" aria-labelledby="chartTitle"></svg>
-      <div class="tip" id="tip"></div>
-    </div>
-    <div class="key">
-      <span><i style="width:18px;border-top:2px solid var(--series)"></i>Detector score</span>
-      <span><i style="width:18px;border-top:1.5px dashed var(--ink-2)"></i>Alert threshold</span>
-      <span><i style="width:3px;height:12px;background:var(--critical)"></i>Packet with an alert</span>
-      <span><i style="width:14px;height:12px;background:var(--attack-band);border:1px solid var(--border)"></i>Attack period (label of the dataset)</span>
+    <div class="section card">
+      <h2>Results on the full recordings</h2>
+      <p class="sub" style="margin-bottom:10px">From the training run on Kaggle, for the selected alert rule and target rate. The replay above uses 10,000 packets near the attack start. These results use all test packets of each recording, so the numbers are different. A delay that is not credible is an alert that false alarms can explain.</p>
+      <div class="tablewrap"><table id="results"><thead></thead><tbody></tbody></table></div>
     </div>
   </div>
 
-  <div class="section card">
-    <h2>Results on the full recordings</h2>
-    <p class="sub" style="margin-bottom:10px">From the training run on Kaggle, for the selected alert rule and target rate. The replay above uses 10,000 packets near the attack start. These results use all test packets of each recording, so the numbers are different. A delay that is not credible is an alert that false alarms can explain.</p>
-    <div class="tablewrap"><table id="results"><thead></thead><tbody></tbody></table></div>
+  <div class="section card" id="flowPanel" hidden>
+    <h2>Flow GBT held-out performance</h2>
+    <p class="sub" id="flowSummary">Metrics are calculated on the held-out test partition. Flows are kept within one partition; results are flow snapshots, not packet-level early-detection metrics.</p>
+    <div class="tiles" id="flowMetrics"></div>
+    <h2>Snapshot counts by partition</h2>
+    <div class="tablewrap"><table id="flowSplits"><thead></thead><tbody></tbody></table></div>
   </div>
 </main>
 
@@ -107,11 +125,15 @@ const $ = (id) => document.getElementById(id);
 const fmt = (n) => Number(n).toLocaleString("en-US");
 const W = 1080, H = 360, M = { l: 56, r: 16, t: 14, b: 62 };
 const PW = W - M.l - M.r, PH = H - M.t - M.b, RUG_Y = H - M.b + 26;
-let models = [], demo = null, shown = 0, timer = null, hoverIdx = null;
+let models = [], demo = null, flowResults = null, shown = 0, timer = null, hoverIdx = null;
 
 async function getJSON(url) {
   const res = await fetch(url);
-  if (!res.ok) throw new Error((await res.json().catch(() => ({}))).detail || res.statusText);
+  if (!res.ok) {
+    const error = new Error((await res.json().catch(() => ({}))).detail || res.statusText);
+    error.status = res.status;
+    throw error;
+  }
   return res.json();
 }
 function el(name, attrs, text) {
@@ -292,6 +314,48 @@ function table(rows) {
   $("results").tBodies[0].replaceChildren(...body);
 }
 
+function showFlowResults() {
+  const metrics = flowResults.test_metrics;
+  const percent = (value) => (100 * value).toFixed(3) + "%";
+  const items = [
+    ["Test ROC AUC", Number(metrics.roc_auc).toFixed(3)],
+    ["Test PR AUC", Number(metrics.pr_auc).toFixed(3)],
+    ["Test precision", percent(metrics.precision)],
+    ["Test recall", percent(metrics.recall)],
+    ["Test false-positive rate", percent(metrics.fpr)],
+    ["Score threshold", Number(flowResults.threshold).toPrecision(5)],
+    ["Target validation false-positive rate", percent(flowResults.target_validation_fpr)]
+  ];
+  $("flowMetrics").replaceChildren(...items.map(([name, value]) => {
+    const tile = document.createElement("div"); tile.className = "tile";
+    const label = document.createElement("div"); label.className = "name"; label.textContent = name;
+    const output = document.createElement("div"); output.className = "value"; output.textContent = value;
+    tile.append(label, output); return tile;
+  }));
+  const splits = [["train", "Training"], ["validation", "Validation"], ["test", "Test"]];
+  const head = document.createElement("tr");
+  ["Partition", "Flow snapshots"].forEach((text) => {
+    const th = document.createElement("th"); th.textContent = text; head.append(th);
+  });
+  $("flowSplits").tHead.replaceChildren(head);
+  $("flowSplits").tBodies[0].replaceChildren(...splits.map(([key, title]) => {
+    const row = document.createElement("tr");
+    const label = document.createElement("td"); label.textContent = title;
+    const count = document.createElement("td"); count.textContent = fmt(flowResults.split_rows[key] || 0);
+    row.append(label, count); return row;
+  }));
+}
+
+function showMode() {
+  const flowMode = $("mode").value === "flow_gbt";
+  $("baselineControls").hidden = flowMode;
+  $("baselineView").hidden = flowMode;
+  $("flowPanel").hidden = !flowMode;
+  $("error").textContent = "";
+  if (flowMode) showFlowResults();
+  else load();
+}
+
 function stop() { if (timer) { cancelAnimationFrame(timer); timer = null; $("play").textContent = "Replay"; } }
 function play() {
   if (timer) { stop(); shown = demo.values.length; draw(); tiles(); return; }
@@ -337,6 +401,7 @@ $("plot").addEventListener("keydown", (e) => {
   showTip(base + (e.key === "ArrowRight" ? stepSize : -stepSize));
 });
 
+$("mode").addEventListener("change", showMode);
 $("model").addEventListener("change", () => { fillSettings(); load(); });
 $("rule").addEventListener("change", load);
 $("fpr").addEventListener("change", load);
@@ -345,10 +410,23 @@ $("play").addEventListener("click", play);
 (async () => {
   try {
     models = (await getJSON("/api/models")).filter((m) => m.has_demo);
-    if (!models.length) throw new Error("the folder demo_data has no packets. The packets are a part of the Kitsune dataset, so they are not in the repository. The README, section Quick start, tells you how to get them. The API at /docs works with no demo packets.");
-    setOptions($("model"), models.map((m) => [m.name, m.title]), models.find((m) => m.name === "mirai_botnet") ? "mirai_botnet" : models[0].name);
-    fillSettings();
-    await load();
+    flowResults = await getJSON("/api/flow-gbt/results").catch((e) => {
+      if (e.status === 404) return null;
+      throw e;
+    });
+    if (!models.length && !flowResults) throw new Error("No baseline demo data or Flow GBT results are available.");
+    if (flowResults) {
+      $("modeControl").hidden = false;
+      const modes = [];
+      if (models.length) modes.push(["baseline", "PCA baseline"]);
+      modes.push(["flow_gbt", "Flow GBT"]);
+      setOptions($("mode"), modes, models.length ? "baseline" : "flow_gbt");
+    }
+    if (models.length) {
+      setOptions($("model"), models.map((m) => [m.name, m.title]), models.find((m) => m.name === "mirai_botnet") ? "mirai_botnet" : models[0].name);
+      fillSettings();
+    }
+    showMode();
   } catch (e) { $("error").textContent = "Cannot start the dashboard: " + e.message; $("statusText").textContent = "No data"; }
 })();
 </script>
