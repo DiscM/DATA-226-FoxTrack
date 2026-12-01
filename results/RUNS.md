@@ -192,6 +192,21 @@ Kaggle, with the code of the merged `evil_gbt_flow_model` branch (commit 85efb7a
 - **Result:** `results/flow_gbt_test_by_recording.csv` and README section "The trained flow
   model and PCAP upload".
 
+### Checks on the flow model
+
+Run on 2026-12-01 in a cloud session (4 cores, PySpark local mode), not on Kaggle. Input: the
+flow snapshots of the nine PCAP files (`foxtrack.flow extract`, 1,192,117 snapshots).
+
+- **Commands:** `python scripts/flow_checks.py base <flow_dir> <work_dir>`, then `clock`, then
+  `loro` with the same arguments.
+- **Sanity check:** `base` gives the same split sizes (917,076 / 140,344 / 134,697) and the
+  same test recall and false positive rate for each recording as
+  `results/flow_gbt_test_by_recording.csv`.
+- **Run times:** `base` about 1 min, `clock` about 4 min (9 folds), `loro` about 9 min (9 folds).
+- **Results:** `results/flow_packets_to_alert.csv`, `results/flow_clock_auc.csv`,
+  `results/flow_leave_one_out.csv`. README section "Checks on the flow model".
+- **No MLflow record** was made for these runs.
+
 ## Corrections
 
 Statements that were made during the project and then corrected by a later result.

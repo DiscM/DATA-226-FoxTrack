@@ -1,0 +1,10 @@
+recording,clock_roc_auc,clock_strength,top_features,clock_free
+active_wiretap,0.9838391698503589,0.9838391698503589,flow_duration_ns 0.35; packet_count 0.11; bytes_forward 0.10; iat_forward_min_ns 0.07; packets_per_second 0.06,False
+arp_mitm,0.8922696422373135,0.8922696422373135,flow_duration_ns 0.25; bytes_forward 0.13; packet_count 0.11; payload_entropy_max 0.11; packets_per_second 0.07,False
+fuzzing,0.6321695470265812,0.6321695470265812,flow_duration_ns 0.38; packet_count 0.10; bytes_forward 0.09; iat_forward_max_ns 0.06; iat_forward_min_ns 0.06,True
+mirai_botnet,0.5851630182980786,0.5851630182980786,flow_duration_ns 0.32; bytes_forward 0.11; packet_count 0.10; packets_per_second 0.09; iat_forward_max_ns 0.08,True
+os_scan,0.6684735288116247,0.6684735288116247,flow_duration_ns 0.30; packet_count 0.14; bytes_forward 0.14; payload_entropy_max 0.06; iat_forward_min_ns 0.06,False
+ssdp_flood,0.7447738960874093,0.7447738960874093,flow_duration_ns 0.27; bytes_forward 0.16; packet_count 0.11; payload_entropy_max 0.10; packets_per_second 0.08,False
+ssl_renegotiation,0.7551979021114733,0.7551979021114733,flow_duration_ns 0.32; bytes_forward 0.12; packet_count 0.10; packets_per_second 0.06; payload_entropy_max 0.05,False
+syn_dos,0.8933806528541088,0.8933806528541088,flow_duration_ns 0.28; bytes_forward 0.15; packet_count 0.12; iat_forward_min_ns 0.09; payload_entropy_max 0.06,False
+video_injection,0.5442093420107877,0.5442093420107877,flow_duration_ns 0.30; bytes_forward 0.22; packets_per_second 0.09; payload_entropy_max 0.09; packet_count 0.05,True

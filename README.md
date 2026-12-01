@@ -369,6 +369,73 @@ Test results (the last 15% of the flows of each recording, by start time):
 `reports/figures/dashboard_flow_upload.png` shows the view after an upload of the Mirai
 capture with its labels.
 
+#### Checks on the flow model
+
+`scripts/flow_checks.py` runs three checks on the flow snapshots of all nine recordings
+(2026-12-01, in a cloud session; method and run times in `results/RUNS.md`). The second and
+third check train a GBT with the settings of the flow model again. They do not use
+`models/flow_gbt/`.
+
+**1. Packets to the first alert** (`results/flow_packets_to_alert.csv`). The test part has
+22,080 malicious flows. The model in `models/flow_gbt/` gives an alert for 20,126 of them
+(91%), and for 20,111 of these at the first snapshot (after one packet). Mirai has no alert
+for its 1,942 malicious test flows. Active Wiretap has an alert for 6 of 9, with a median of
+20 packets. 16 of 3,204 benign test flows have an alert, all in Mirai.
+
+**2. Leave one recording out** (`results/flow_leave_one_out.csv`). The model trains on the
+train part of eight recordings, the threshold comes from their validation part, and the test
+is the full ninth recording. Each attack type is in one recording only, so this is a test on an
+attack type that the model did not see. "Credible" is the credibility check of report section 3.6
+with the alert rule 1 of 1, on the snapshots in time order.
+
+| Recording left out | Recall, same-recording test | Recall, left out | False positive rate, left out | ROC-AUC | First alert after | Credible |
+|---|---|---|---|---|---|---|
+| ARP MitM | 87.5% | 64.2% | 0.00% | 0.991 | 0.05 s | yes |
+| SSL Renegotiation | 44.1% | 56.5% | 0.16% | 0.968 | 0.0006 s | yes |
+| OS Scan | 99.9% | 50.0% | 0.01% | 1.000 | 23.3 s | yes |
+| SYN DoS | 100.0% | 45.0% | 0.01% | 1.000 | 0 s | yes |
+| Fuzzing | 100.0% | 1.2% | 0.00% | 0.993 | 0 s | yes |
+| Active Wiretap | 94.6% | 76.4% | 11.99% | 0.872 | 0.29 s | no |
+| Mirai | 0.0% | 15.5% | 9.34% | 0.621 | 1.44 s | no |
+| SSDP Flood | 100.0% | 2.6% | 0.00% | 0.697 | 14.2 s | no |
+| Video Injection | 0.0% | 0.0% | 7.58% | 0.813 | 0.57 s | no |
+
+- **The model recognises the attacks that it trained on. It does not detect most new attack
+  types.** The recall of 97.5% is for later flows of known recordings.
+- The two recall columns do not have the same denominator: the first is the test part of the
+  recording, the second is the full recording.
+- Fuzzing passes the credibility check with a recall of 1.2%, so it is not a useful detection.
+- For OS Scan, SYN DoS, ARP MitM, and Fuzzing the ROC-AUC is above 0.99 but the recall is
+  much lower: the threshold from the other eight recordings is too high for the new one.
+- The placebo test accepts 1 of 54 false attack starts (Video Injection).
+
+**3. Timing test** (`results/flow_clock_auc.csv`). This is the clock test of report section 4.3 on
+the 63 flow features: benign snapshots before the attack, label 1 for the last 15% in time
+order, training on eight recordings, ROC-AUC on the ninth.
+
+| Recording | Clock strength | Gate (< 0.65) |
+|---|---|---|
+| Active Wiretap | 0.984 | fail |
+| SYN DoS | 0.893 | fail |
+| ARP MitM | 0.892 | fail |
+| SSL Renegotiation | 0.755 | fail |
+| SSDP Flood | 0.745 | fail |
+| OS Scan | 0.668 | fail |
+| Fuzzing | 0.632 | pass |
+| Mirai | 0.585 | pass |
+| Video Injection | 0.544 | pass |
+
+- **The flow features also show the position in the recording**, in 6 of 9 recordings. The
+  most important feature is `flow_duration_ns` in each fold (importance 0.25 to 0.38), then
+  `packet_count` and `bytes_forward`: a flow that continues for the full recording becomes
+  longer.
+- **The alerts of the leave-one-out models do not follow this signal in 8 of 9 recordings.**
+  The alert rate on benign snapshots before the attack is almost the same in the first 85%
+  and in the last 15% (for example Active Wiretap 13.6% and 14.8%, Mirai 11.5% and 11.6%).
+  The exception is Video Injection: 0.4% and 29.1%.
+- This is not a time-matched training. The effect of the timing signal on the model in
+  `models/flow_gbt/`, which trains on all nine recordings, was not measured.
+
 ### Repository layout
 
 ```

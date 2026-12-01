@@ -1,0 +1,10 @@
+recording,attack_flows,attack_flows_alerted,alert_at_first_snapshot,alert_within_5_packets,median_packets_to_alert,benign_flows,benign_flows_alerted
+active_wiretap,9,6,0,3,20.0,6,0
+arp_mitm,10,9,9,9,1.0,9,0
+fuzzing,268,268,268,268,1.0,4,0
+mirai_botnet,1942,0,0,0,,3087,16
+os_scan,9838,9832,9823,9832,1.0,2,0
+ssdp_flood,9831,9831,9831,9831,1.0,32,0
+ssl_renegotiation,107,106,106,106,1.0,12,0
+syn_dos,74,74,74,74,1.0,41,0
+video_injection,1,0,0,0,,11,0
