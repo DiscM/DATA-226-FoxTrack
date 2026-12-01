@@ -3,3 +3,7 @@ fastapi
 uvicorn
 numpy
 scipy
+# The Flow GBT and PCAP upload
+pandas
+dpkt>=1.9.8
+python-multipart
