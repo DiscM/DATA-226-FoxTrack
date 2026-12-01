@@ -13,6 +13,10 @@ Feature sets (selected before the evaluation):
                  training packets of the recording: the clock strength of the
                  single feature (first 85% against last 15% of the training
                  packets) is DRIFT_LIMIT or more. Only training packets are used.
+    log_jitter   (post hoc: selected after the first three results) all 115
+                 features, with the jitter features as sign(x) * log(1 + |x|).
+                 The log keeps the large value of a new channel but makes the
+                 slow fall of the start value much smaller.
 
 The training is the same as notebook 02, in NumPy: a scaler (mean and sample
 standard deviation), a PCA with 20 components on the scaled training packets,
@@ -85,6 +89,7 @@ def feature_sets(train: pd.DataFrame, cols: list[str]) -> tuple[dict[str, list[s
         "all": cols,
         "no_jitter": no_jitter,
         "no_drift": [c for c in no_jitter if drift[c] < DRIFT_LIMIT],
+        "log_jitter": [f"log_{c}" if c in JITTER else c for c in cols],
     }, drift
 
 
@@ -103,6 +108,9 @@ def main(argv: list[str]) -> None:
         split = OnsetSplit(name, t["train_end"], t["calib_end"], t["first_attack_idx"], 0)
         df = pd.read_parquet(root / "features" / f"attack={name}").sort_values("idx").reset_index(drop=True)
         cols = [f"f{i}" for i in range(115)]
+        for c in sorted(JITTER):
+            x = df[c].to_numpy(np.float64)
+            df[f"log_{c}"] = np.sign(x) * np.log1p(np.abs(x))
         is_train = df["idx"].to_numpy() < split.train_end
         rest = df[~is_train]
         is_calib = rest["idx"].to_numpy() < split.calib_end
@@ -120,7 +128,8 @@ def main(argv: list[str]) -> None:
                                          TARGET_FPRS, ALERT_RULES, (1, 100))
             rows += [{"attack": name, "feature_set": set_name, "n_features": len(use), **r} for r in grid]
             kept.append({"attack": name, "feature_set": set_name, "n_features": len(use),
-                         "removed": " ".join(sorted(set(cols) - set(use), key=lambda c: int(c[1:])))})
+                         "removed": " ".join(sorted(set(cols) - set(use), key=lambda c: int(c[1:])))
+                         if set_name != "log_jitter" else "none (jitter as log)"})
         print(f"{name}: {len(df):,} packets, features kept: "
               + ", ".join(f"{k} {len(v)}" for k, v in sets.items()) + f", {time.time() - start:.0f} s", flush=True)
         del df, rest

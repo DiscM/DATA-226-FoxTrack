@@ -1,0 +1,28 @@
+attack,feature_set,n_features,removed
+active_wiretap,all,115,
+active_wiretap,no_jitter,100,f65 f66 f67 f68 f69 f70 f71 f72 f73 f74 f75 f76 f77 f78 f79
+active_wiretap,no_drift,99,f65 f66 f67 f68 f69 f70 f71 f72 f73 f74 f75 f76 f77 f78 f79 f108
+arp_mitm,all,115,
+arp_mitm,no_jitter,100,f65 f66 f67 f68 f69 f70 f71 f72 f73 f74 f75 f76 f77 f78 f79
+arp_mitm,no_drift,99,f65 f66 f67 f68 f69 f70 f71 f72 f73 f74 f75 f76 f77 f78 f79 f108
+fuzzing,all,115,
+fuzzing,no_jitter,100,f65 f66 f67 f68 f69 f70 f71 f72 f73 f74 f75 f76 f77 f78 f79
+fuzzing,no_drift,94,f12 f27 f58 f63 f64 f65 f66 f67 f68 f69 f70 f71 f72 f73 f74 f75 f76 f77 f78 f79 f108
+mirai_botnet,all,115,
+mirai_botnet,no_jitter,100,f65 f66 f67 f68 f69 f70 f71 f72 f73 f74 f75 f76 f77 f78 f79
+mirai_botnet,no_drift,100,f65 f66 f67 f68 f69 f70 f71 f72 f73 f74 f75 f76 f77 f78 f79
+os_scan,all,115,
+os_scan,no_jitter,100,f65 f66 f67 f68 f69 f70 f71 f72 f73 f74 f75 f76 f77 f78 f79
+os_scan,no_drift,100,f65 f66 f67 f68 f69 f70 f71 f72 f73 f74 f75 f76 f77 f78 f79
+ssdp_flood,all,115,
+ssdp_flood,no_jitter,100,f65 f66 f67 f68 f69 f70 f71 f72 f73 f74 f75 f76 f77 f78 f79
+ssdp_flood,no_drift,100,f65 f66 f67 f68 f69 f70 f71 f72 f73 f74 f75 f76 f77 f78 f79
+ssl_renegotiation,all,115,
+ssl_renegotiation,no_jitter,100,f65 f66 f67 f68 f69 f70 f71 f72 f73 f74 f75 f76 f77 f78 f79
+ssl_renegotiation,no_drift,100,f65 f66 f67 f68 f69 f70 f71 f72 f73 f74 f75 f76 f77 f78 f79
+syn_dos,all,115,
+syn_dos,no_jitter,100,f65 f66 f67 f68 f69 f70 f71 f72 f73 f74 f75 f76 f77 f78 f79
+syn_dos,no_drift,100,f65 f66 f67 f68 f69 f70 f71 f72 f73 f74 f75 f76 f77 f78 f79
+video_injection,all,115,
+video_injection,no_jitter,100,f65 f66 f67 f68 f69 f70 f71 f72 f73 f74 f75 f76 f77 f78 f79
+video_injection,no_drift,99,f65 f66 f67 f68 f69 f70 f71 f72 f73 f74 f75 f76 f77 f78 f79 f108
