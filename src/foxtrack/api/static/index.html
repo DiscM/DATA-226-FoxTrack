@@ -67,7 +67,7 @@
 <body>
 <main>
   <h1>FoxTrack</h1>
-  <p class="sub">Early attack detection on network traffic. The detector learns the normal traffic of a network and gives an alert when the traffic changes.</p>
+  <p class="sub">Early attack detection on network traffic. <span id="modeIntro">The detector learns the normal traffic of a network and gives an alert when the traffic changes.</span></p>
 
   <div class="controls">
     <label id="modeControl">Dashboard mode
@@ -444,6 +444,19 @@ function drawUpload(r) {
   tl.alerts.forEach((a, i) => { if (a > 0) { const xx = x(tl.t[i] + tl.width / 2).toFixed(1); d += `M${xx},${m.t + ph + 22}v8`; } });
   svg.append(el("path", { d, stroke: "var(--critical)", "stroke-width": 2 }));
 }
+const MODE_INTRO = {
+  baseline: "PCA baseline: the detector learns the normal traffic of a network and gives an alert when the traffic changes.",
+  flow_gbt: "Flow GBT: a gradient-boosted tree model scores each network flow early, after its first packets. Upload a recorded capture to see the alerts.",
+};
+function sustainedNote(r) {
+  const rule = "the first alert with " + r.sustained_rule.alerts + " or more alerts in the " + r.sustained_rule.window_s + " s after it";
+  if (r.first_sustained_alert_s === null) return rule;
+  const L = r.labels;
+  if (L && L.first_malicious_s !== null && r.first_sustained_alert_s < L.first_malicious_s)
+    return rule + ". It is before the first malicious snapshot (" + secs(L.first_malicious_s) + "): a burst of false alarms";
+  if (!L) return rule + ". False alarms can also come in bursts";
+  return rule;
+}
 function showUpload(r) {
   const tiles = [
     tile("Packets", fmt(r.packets), "in " + secs(r.duration_s)),
@@ -452,8 +465,7 @@ function showUpload(r) {
     tile("First alert", secs(r.first_alert_s), r.first_alert_s === null ? "" :
       r.alerts_after_first + " more alerts in the next " + r.sustained_rule.window_s + " s" +
       (r.alerts_after_first + 1 < r.sustained_rule.alerts ? ": isolated, possibly a false alarm" : "")),
-    tile("First sustained alert", secs(r.first_sustained_alert_s),
-      "the first alert with " + r.sustained_rule.alerts + " or more alerts in the " + r.sustained_rule.window_s + " s after it"),
+    tile("First sustained alert", secs(r.first_sustained_alert_s), sustainedNote(r)),
   ];
   if (r.labels) {
     const L = r.labels;
@@ -495,6 +507,7 @@ function showMode() {
   $("baselineControls").hidden = flowMode;
   $("baselineView").hidden = flowMode;
   $("flowPanel").hidden = !flowMode;
+  $("modeIntro").textContent = MODE_INTRO[flowMode ? "flow_gbt" : "baseline"];
   $("uploadPanel").hidden = !flowMode || !(flowResults && flowResults.upload_available);
   $("error").textContent = "";
   if (flowMode) { showFlowResults(); showFlowByRecording(); }

@@ -301,6 +301,16 @@ def create_app(models_dir: Path | None = None, demo_dir: Path | None = None, res
             raise HTTPException(422, f"The file {upload.filename!r} is empty")
         return target
 
+    def upload_error(error: Exception, folder: Path, pcap_name: str, labels_name: str | None) -> str:
+        """A message for the user: the uploaded file names, not the temporary paths of the server."""
+        text = str(error)
+        for path, name in ((folder / "capture.pcap", pcap_name), (folder / "labels.csv", labels_name)):
+            text = text.replace(f"{path}: ", "").replace(str(path), repr(name or path.name))
+        text = text.replace(str(folder), "")
+        if labels_name and "label" in text.lower():
+            return f"The label file {labels_name!r} does not fit the capture: {text}"
+        return f"Not a readable PCAP or PCAPNG file: {text}"
+
     @app.post("/api/flow-gbt/score")
     async def flow_gbt_score(pcap: UploadFile = File(..., description="PCAP or PCAPNG file (Ethernet)"),
                              labels: UploadFile | None = File(None, description="Optional CSV: one 0/1 label "
@@ -316,7 +326,8 @@ def create_app(models_dir: Path | None = None, demo_dir: Path | None = None, res
             try:
                 result = await run_in_threadpool(score_capture, pcap_path, model, labels_path)
             except (ValueError, RuntimeError) as error:
-                raise HTTPException(422, f"Not a readable PCAP or PCAPNG file: {error}") from error
+                raise HTTPException(422, upload_error(error, folder, pcap.filename,
+                                                      labels.filename if labels_path else None)) from error
             except Exception as error:  # a malformed file can fail inside the PCAP parser
                 raise HTTPException(422, f"Not a readable PCAP or PCAPNG file: {type(error).__name__}") from error
             return {"file": pcap.filename, **result}
