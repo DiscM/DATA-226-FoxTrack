@@ -5,6 +5,7 @@ pyarrow
 mlflow
 scikit-learn
 scipy
+dpkt>=1.9.8
 pytest
 matplotlib
 fastapi

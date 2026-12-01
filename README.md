@@ -84,7 +84,9 @@ uvicorn foxtrack.api.app:app --app-dir src
 
 Open http://127.0.0.1:8000. Select a recording, then select **Replay**. The dashboard sends
 10,000 recorded packets through the detector and shows the score, the alerts, the detection
-delay, and the false alarm events. The API at `/docs` works with no demo packets.
+delay, and the false alarm events. The API at `/docs` works with no demo packets. If a
+trained flow model is available, set `FOXTRACK_FLOW_GBT_DIR` as described in
+[Offline flow-based model](#offline-flow-based-model) to add its performance view.
 
 Good recordings for a first look:
 
@@ -107,6 +109,7 @@ The API page is at http://127.0.0.1:8000/docs.
 | `POST /api/sessions/{id}/packets` | Send the next packets of the stream |
 | `GET /api/demo/{model}` | Replay the recorded packets near the attack start |
 | `GET /api/results` | Results of the full recordings for one setting |
+| `GET /api/flow-gbt/results` | Optional Flow GBT validation and test metrics |
 
 Example:
 
@@ -147,7 +150,7 @@ pip install -r requirements.txt
 pytest
 ```
 
-There are 69 tests.
+Run the test suite with `pytest`.
 
 ### 5. Train the models again
 
@@ -170,6 +173,56 @@ The training runs on Kaggle, because the dataset is already there and a Kaggle N
 You do not need to run the notebooks to see their results. The folder `notebooks/executed/`
 has each notebook with the output of its Kaggle run. GitHub shows them in the browser.
 
+### Offline flow-based model
+
+FoxTrack also has an offline flow-based path. It extracts the version-2, 63-feature flow
+snapshots from PCAP files, trains a Spark MLlib GBT classifier, records the run in MLflow,
+and can score another PCAP in batches. This is separate from the existing 115-feature PCA
+API and does not add live capture. Training and scoring need Java and the full
+`requirements.txt`. PCAP parsing and flow feature extraction are implemented in Python
+with `dpkt`; no Rust toolchain or separate extension build is needed.
+
+Install the project's dependencies, then run from the repository root in PowerShell:
+
+```powershell
+python -m pip install -r requirements.txt
+$env:PYTHONPATH = "src"
+```
+
+Extract each labeled capture to its own Parquet file, then train one model from that
+directory:
+
+```powershell
+python -m foxtrack.flow extract --pcap data\raw\mirai.pcap --labels data\raw\mirai_labels.csv --attack mirai --output data\flow-parquet\mirai.parquet
+python -m foxtrack.flow train --dataset-dir data\flow-parquet --output-dir data\flow-model
+```
+
+Score a classic PCAP without labels, or pass `--labels` for a pcapng file or labeled
+evaluation:
+
+```powershell
+python -m foxtrack.flow score --pcap data\raw\unseen.pcap --model-dir data\flow-model --output data\predictions.parquet
+```
+
+The trained Spark pipeline, feature schema hash, threshold, metrics, and MLflow run ID are
+written to the output directory. The split assigns all snapshots from a flow to one
+partition, reducing leakage between train, validation, and test.
+
+To display the run's validation and held-out test metrics in the dashboard, point the
+optional mode at the training output directory and start the service:
+
+```powershell
+$env:FOXTRACK_FLOW_GBT_DIR = "data\flow-model"
+uvicorn foxtrack.api.app:app --app-dir src
+```
+
+The dashboard then offers **PCA baseline** and **Flow GBT** modes. The PCA view remains the
+default; the Flow GBT view reads `metadata.json` and reports test ROC-AUC, PR-AUC, precision,
+recall, false-positive rate, threshold, and snapshot counts by split. It does not load or
+serve the Spark model, and its flow-snapshot metrics are not directly comparable to the
+PCA view's packet-level early-detection results. Without `FOXTRACK_FLOW_GBT_DIR`, the
+existing dashboard behavior is unchanged.
+
 ### Repository layout
 
 ```
@@ -181,6 +234,9 @@ src/foxtrack/anomaly.py      baseline model: scaler and PCA (Spark MLlib)
 src/foxtrack/supervised.py   logistic regression and gradient-boosted trees
 src/foxtrack/metrics.py      delay, alert rules, false alarm events, credibility, placebo
 src/foxtrack/serving/        the trained detector in NumPy, and the loader for an MLflow record
+src/foxtrack/flow.py         offline PCAP-to-flow extraction, Spark GBT training, and scoring
+src/foxtrack/flow_feature_schema.json  portable version-2 flow feature schema
+src/foxtrack/flow_extract.py Python PCAP parser and flow feature extractor
 src/foxtrack/demo.py         builds the demo packets from downloaded dataset files
 src/foxtrack/api/            the FastAPI service and the dashboard page
 models/pca_baseline/     nine trained models
@@ -188,7 +244,7 @@ demo_data/               10,000 packets near each attack start (not in git, see 
 results/                 result tables, run logs, MLflow record, and RUNS.md
 reports/figures/         figures and dashboard screenshots
 scripts/                 figure script and analysis scripts
-tests/                   69 tests
+tests/                   unit and integration tests
 ```
 
 ---
