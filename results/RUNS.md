@@ -122,7 +122,27 @@ was reported in the project conversation and is not saved as a file, except wher
 | `smooth_test.py` | First test of the moving mean (see Corrections, item 2) | none |
 | `confound_report.py` | Comparison of the standard trees with the two corrections | `supervised_drop_clock.csv`, `supervised_time_matched.csv`, `clock_auc.csv` |
 | `auc_all.py` | ROC-AUC and PR-AUC for each attack and model | `auc_by_attack.csv` |
+| `sequential_rules.py` | CUSUM, adaptive, and adaptive CUSUM rules on the baseline scores (report section 4.6) | `sequential_rules.csv` |
 | `../plot_alert_rate_near_onset.py` | The figure | `reports/figures/alert_rate_near_attack_start.png` |
+
+## Test of sequential alert rules
+
+`scripts/analysis/sequential_rules.py` ran on 2026-12-01 in a cloud session, not on Kaggle,
+with the command `python scripts/analysis/sequential_rules.py <parquet_root> results/sequential_rules.csv --grid`.
+
+- **Input:** the Parquet output of notebook 01 (run 1), downloaded from the Kaggle notebook
+  output (nine feature files, 6.4 GB), and the models in `models/pca_baseline/` (run 9).
+- **Check:** the script scores all packets from the training end again with NumPy. For each
+  recording, the plain thresholds agree with the thresholds of run 9 (largest relative
+  difference 4.5e-13). The 108 rows of the old rules in the output are equal to
+  `baseline_pca.csv` (delays and false alarm events).
+- **Run time:** 11 to 40 s for each recording, about 4 minutes in total.
+- The main settings (CUSUM reference 2; adaptive window 20,000, gap 5,000) were selected
+  before the run. `--grid` adds six other settings as a sensitivity test.
+- A first version of the CUSUM standardized the log score with the median and the median
+  absolute deviation. With the heavy tail of the scores, the CUSUM grew during normal traffic
+  (98% of the benign test packets of Mirai had an alert). It was replaced by the surprise
+  -log(p) before the run of all recordings. Only Mirai was used to find this fault.
 
 ## Corrections
 
