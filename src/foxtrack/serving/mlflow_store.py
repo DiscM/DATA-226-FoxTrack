@@ -28,7 +28,7 @@ EXPERIMENT = "baseline_pca_onset"
 
 def _local_artifact_dir(mlflow_dir: Path, artifact_uri: str) -> Path:
     """Translate the stored location of the run files to the local folder."""
-    path = artifact_uri.replace("file://", "")
+    path = artifact_uri.replace("file://", "").replace("\\", "/")
     marker = "mlruns/"
     if marker not in path:
         raise ValueError(f"Cannot find 'mlruns/' in the run location '{artifact_uri}'")
@@ -52,13 +52,20 @@ def load_models(mlflow_dir: str | Path, experiment: str = EXPERIMENT) -> dict[st
         copy = Path(tmp) / "mlflow.db"
         shutil.copy(database, copy)
         client = MlflowClient(tracking_uri=f"sqlite:///{copy}")
-        found = client.get_experiment_by_name(experiment)
-        if found is None:
-            raise ValueError(f"The MLflow record has no experiment '{experiment}'")
-        runs = client.search_runs(
-            [found.experiment_id], filter_string="attributes.status = 'FINISHED'",
-            order_by=["attributes.start_time DESC"], max_results=1000,
-        )
+
+        try:
+            found = client.get_experiment_by_name(experiment)
+            if found is None:
+                raise ValueError(f"The MLflow record has no experiment '{experiment}'")
+            runs = client.search_runs(
+                [found.experiment_id],
+                filter_string="attributes.status = 'FINISHED'",
+                order_by=["attributes.start_time DESC"],
+                max_results=1000,
+            )
+        finally:
+            # Release SQLite connections before temporary directory cleanup.
+            client._tracking_client.store.engine.dispose()
 
     models: dict[str, PcaModel] = {}
     for run in runs:
