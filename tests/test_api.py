@@ -114,6 +114,10 @@ def mlflow_record(tmp_path_factory):
         mlflow.log_param("note", "a run with no attack and no model")
     # Move the record to a different folder, as after a download from Kaggle.
     import shutil
+    client = mlflow.tracking.MlflowClient(
+        tracking_uri=mlflow.get_tracking_uri()
+    )
+    client._tracking_client.store.engine.dispose()
     shutil.copy(work / "mlflow.db", root / "mlflow.db")
     shutil.copytree(work / "mlruns", root / "mlruns")
     shutil.rmtree(work)
