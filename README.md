@@ -3,7 +3,8 @@
 **Early attack detection on large-scale network traffic.** DATA 226 group project.
 
 FoxTrack detects attacks in network traffic. Its model is the **Flow GBT**: a
-gradient-boosted tree model that scores each network flow early, after its first packets.
+gradient-boosted tree model that scores each network flow early, after its first packets. A
+flow is one interaction between two devices.
 Upload a recorded capture (PCAP or PCAPNG) to the dashboard, and it shows the alerts and the
 flows with the highest score.
 
@@ -445,7 +446,8 @@ tables. The file has one run of the experiment `flow_gbt`.
 The flow model and its training method come from the `evil_gbt_flow_model` branch
 (Naxodile), in `src/foxtrack/flow_extract.py` and `src/foxtrack/flow.py`.
 
-1. **Flows.** The extractor reads the packets in order and groups them into flows. A TCP or
+1. **Flows.** A flow is one interaction between two devices. The extractor reads the packets
+   in order and groups them into flows. A TCP or
    UDP flow is the pair of endpoints (address and port) and the protocol, in both directions.
    ICMP flows also use the type, code, and identifier. A packet that is not IP makes a
    layer-2 flow of the two MAC addresses and the EtherType. A flow ends at a TCP RST, or when
