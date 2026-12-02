@@ -132,9 +132,7 @@ pip install -r requirements.txt
 pytest
 ```
 
-Run the test suite with `pytest`.
-
-### 4. Train the models again
+### 4. Train the model again
 
 The Flow GBT: notebook 07 trains it on Kaggle from the PCAP files of the dataset, in about 11
 minutes, and gives the same model as `models/flow_gbt/`. To train it on your own computer,
@@ -150,16 +148,21 @@ The training runs on Kaggle, because the dataset is already there and a Kaggle N
 
 | Notebook | Input | Purpose | Run time |
 |---|---|---|---|
-| `01_kaggle_setup_etl` | The Kitsune dataset | Convert the CSV files to Parquet with Spark | 12 minutes |
-| `02_baseline_anomaly` | Output of notebook 01 | Train and evaluate the baseline; export the models | 11 to 14 minutes |
-| `03_supervised_leave_one_out` | Output of notebook 01 | Train and evaluate the supervised models | 48 minutes |
-| `04_time_confound_test` | Output of notebook 01 | Test if the supervised models learned the time | 27 to 42 minutes |
-| `05_settings_test` | Output of notebook 01 | Train the baseline with other settings | 19 minutes |
-| `06_relative_features` | Output of notebook 01 | Remove the clock from the features, test it, and train the trees again | 3 runs, 49 to 70 min each |
 | `07_flow_gbt` | Dataset `ymirsky/network-attack-dataset-kitsune` (PCAP and label files) | Extract the flow snapshots, train the flow GBT, export it to NumPy | about 11 min |
+| `01_kaggle_setup_etl` | The Kitsune dataset | Convert the feature CSV files to Parquet with Spark | 12 minutes |
+| `02_baseline_anomaly` | Output of notebook 01 | Earlier work: train and evaluate the PCA baseline | 11 to 14 minutes |
+| `03_supervised_leave_one_out` | Output of notebook 01 | Earlier work: train and evaluate the supervised models | 48 minutes |
+| `04_time_confound_test` | Output of notebook 01 | Earlier work: test if the supervised models learned the time | 27 to 42 minutes |
+| `05_settings_test` | Output of notebook 01 | Earlier work: train the baseline with other settings | 19 minutes |
+| `06_relative_features` | Output of notebook 01 | Earlier work: remove the clock from the features, test it, and train the trees again | 3 runs, 49 to 70 min each |
+
+Notebook 07 makes the model of the service. Notebook 01 is the Spark data conversion of the
+feature files. Notebooks 02 to 06 are the earlier work on the 115 packet features; the
+service does not use their models.
 
 You do not need to run the notebooks to see their results. The folder `notebooks/executed/`
-has each notebook with the output of its Kaggle run. GitHub shows them in the browser.
+has notebooks 01 to 05 with the output of their Kaggle runs, and GitHub shows them in the
+browser. For notebooks 06 and 07, `results/logs/` has the logs of the Kaggle runs.
 
 ### Offline flow-based model
 
@@ -644,28 +647,37 @@ A production system would need:
 
 ### 8. Records
 
-- `results/RUNS.md` lists each Kaggle run: the notebook version, the code version, the run
-  time, the log, and the corrections that later results made.
-- `results/logs/` has a copy of the Kaggle log of each run.
-- `results/mlflow/` also has the MLflow records of the confound test (three files) and of
-  the settings test.
-- `results/mlflow/baseline/` has the MLflow record of the final baseline run: the database,
-  the model file of each run, and a CSV summary. To open the record in the MLflow page:
+The flow model:
+
+- `results/mlflow/flow_gbt.db` is the MLflow record of the training run of the model in
+  `models/flow_gbt/` (section 3.2). To open it in the MLflow page:
 
 ```bash
-mlflow ui --backend-store-uri sqlite:///results/mlflow/baseline/mlflow.db
+mlflow ui --backend-store-uri sqlite:///results/mlflow/flow_gbt.db
 ```
 
-- The score for each packet (335 MB) and the Parquet data stay in the output of the Kaggle
-  notebooks. They are too large for this repository.
+- `results/flow_gbt_test_by_recording.csv` has the test results of section 4.1.
+  `results/flow_packets_to_alert.csv`, `results/flow_leave_one_out.csv`, and
+  `results/flow_clock_auc.csv` have the results of sections 4.2 to 4.4.
+- `results/RUNS.md` lists each run: the notebook version, the code version, the run time,
+  the log, and the corrections that later results made.
+- `results/logs/` has a copy of the Kaggle log of each run.
+- `results/logs/07_flow_gbt_v2.log` is the log of the Kaggle run of notebook 07.
+
+The earlier work on the 115 packet features:
+
+- The other result tables in `results/`, and the other 14 files and the folder `baseline/`
+  in `results/mlflow/`, are
+  the records of the PCA baseline and of the supervised models. `results/RUNS.md` lists
+  their runs.
+
+The dataset:
+
+- The flow snapshots and the Parquet data are not in this repository. They are calculated
+  from the dataset (sections 3.1 and 3.2).
 - The repository has no packets of the Kitsune dataset. The dataset has the licence GNU
   AGPL 3.0 on Kaggle. The repository has the trained models and the result tables, which
-  are calculated from the dataset. To make the figure again, download the
-  score files and run:
-
-```bash
-python scripts/plot_alert_rate_near_onset.py <scores_dir>
-```
+  are calculated from the dataset.
 
 ### References
 
