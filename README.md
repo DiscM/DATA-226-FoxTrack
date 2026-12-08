@@ -22,7 +22,9 @@ the PCAP files of the dataset.
   recall) and finds 44% of SSL Renegotiation ([section 4.1](#41-test-on-later-flows-of-the-same-recordings)).
 - **Early.** When the model gives an alert for a malicious flow, the alert comes at the
   first packet of the flow in 20,111 of 20,126 cases
-  ([section 4.2](#42-packets-to-the-first-alert)).
+  ([section 4.2](#42-packets-to-the-first-alert)). On the nine full captures in the
+  dashboard, 7 of 9 recordings have an alert within 0.3 s of the attack start
+  ([section 4.5](#45-full-captures-in-the-dashboard)).
 - **A recording that the model did not see.** With one recording left out of the training,
   the model gives a credible alert for five of nine attacks, and it finds 0% to 76% of the
   malicious snapshots. The 97.5% is thus for attacks that the model trained on
@@ -530,7 +532,8 @@ Test results (the last 15% of the flows of each recording, by start time):
   does not show how the model works on a new network. Section 4.3 tests a recording that the
   model did not see.
 - **A Kitsune capture is not a fair demo input.** Most of it was training data. For example,
-  the full Mirai capture gives 57.8% recall and 76 false alarms before the attack.
+  the full Mirai capture gives 57.8% recall and 76 false alarms before the attack
+  (78 in all; section 4.5).
 - The time-ordered split puts few snapshots in some test parts (80 for Video Injection), so
   these results are uncertain.
 
@@ -602,12 +605,42 @@ show the position fully. The limit for a pass is 0.65.
 - This is not a time-matched training. The effect of the timing signal on the model in
   `models/flow_gbt/`, which trains on all nine recordings, was not measured.
 
+#### 4.5 Full captures in the dashboard
+
+Each of the nine full captures (PCAP and label file) was scored with the model in
+`models/flow_gbt/` through the dashboard (`score_capture` in `src/foxtrack/flow_serving.py`),
+on 2026-12-04. These are the numbers in the presentation. "False alarms" counts every benign
+snapshot with an alert, before and after the attack start. "First alert" is the time from
+the first malicious snapshot to the first alert after it.
+
+| Recording | Malicious snapshots | Recall | False alarms | First alert |
+|---|---|---|---|---|
+| OS Scan | 131,165 | 99.96% | 1 | 0.06 s |
+| SSDP Flood | 750,321 | 100.0% | 11 | 0 s |
+| Mirai | 42,166 | 57.8% | 78 | 1.4 s |
+| Fuzzing | 1,795 | 100.0% | 5 | 0 s |
+| SSL Renegotiation | 4,049 | 80.2% | 4 | 0 s |
+| SYN DoS | 1,819 | 99.9% | 6 | 0 s |
+| ARP MitM | 134 | 70.9% | 3 | 0.05 s |
+| Active Wiretap | 9,406 | 93.7% | 27 | 0.29 s |
+| Video Injection | 6 | 0.0% | 6 | no alert |
+| **Total** | **940,861** | **97.9%** | **141** | |
+
+- **The alert comes early.** 7 of 9 recordings have an alert within 0.3 s of the attack
+  start. Mirai takes 1.4 s, and Video Injection has no alert.
+- **This is not an independent test.** Most of each capture was training data (section 4.1),
+  so the results show that the system works end to end, not how well it detects new traffic.
+  921,572 of 940,861 malicious snapshots have an alert; 81% of them are in SSDP Flood.
+- The results are not in a table file in `results/`. Run the Mirai capture again
+  ([Quick start](#1-start-the-dashboard-and-score-a-capture-with-the-flow-gbt)): it gives
+  recall 57.8%, 78 false alarms (76 before the attack), and an alert 1.445 s after the attack start.
+
 ### 5. Limits
 
 - **The model does not detect most attack types that it did not train on** (section 4.3).
   Each attack type is in one recording, so the model has one example of each.
 - **Mirai is not detected in the test part** (0% recall), and the full Mirai capture gives
-  76 false alarms before the attack.
+  76 false alarms before the attack (78 in all).
 - **The flow features show the position in the recording** for six of nine recordings
   (section 4.4). The effect on the model in `models/flow_gbt/` was not measured, and no
   time-matched training was done for the flow model.
@@ -658,7 +691,8 @@ mlflow ui --backend-store-uri sqlite:///results/mlflow/flow_gbt.db
 
 - `results/flow_gbt_test_by_recording.csv` has the test results of section 4.1.
   `results/flow_packets_to_alert.csv`, `results/flow_leave_one_out.csv`, and
-  `results/flow_clock_auc.csv` have the results of sections 4.2 to 4.4.
+  `results/flow_clock_auc.csv` have the results of sections 4.2 to 4.4. The results of
+  section 4.5 come from the dashboard and have no table file.
 - `results/RUNS.md` lists each run: the notebook version, the code version, the run time,
   the log, and the corrections that later results made.
 - `results/logs/` has a copy of the Kaggle log of each run.
@@ -678,6 +712,20 @@ The dataset:
 - The repository has no packets of the Kitsune dataset. The dataset has the licence GNU
   AGPL 3.0 on Kaggle. The repository has the trained models and the result tables, which
   are calculated from the dataset.
+
+### Presentation
+
+`doc/presentation_slides/FoxTrack_Presentation_Final.pdf` is the presentation as given
+(9 slides). `FoxTrack_Presentation.pdf` and `FoxTrack_Presentation.pptx` are the earlier
+13-slide draft.
+
+### Team
+
+| Team member | Contribution |
+|---|---|
+| Steven Anthony Salabao | Core implementation, experiments, models, dashboard |
+| Xinghan Chen | Presentation, research figures, demo script; code review (Part 2) |
+| Eliza Hall | Flow extraction, 63 features, training method and initial dashboard |
 
 ### References
 
