@@ -16,19 +16,29 @@ the PCAP files of the dataset.
 
 **Primary results**
 
+The main result is the test on a recording that the model did not see. The results on known
+recordings are higher, but they do not show that the model detects a new attack.
+
+- **A recording that the model did not see (the main result).** With one recording left out
+  of the training, the model finds 0% to 76% of the malicious snapshots of that recording:
+  the mean of the nine recordings is 34.6%, the median is 45.0%, and all nine together give
+  10.8%. The alert is credible for five of nine attacks. Each attack type is in one recording
+  only, so this is also the result for an attack type that the model did not see
+  ([section 4.1](#41-leave-one-recording-out)).
+- **The results are very different between recordings.** Recall on a left-out recording is
+  above 55% for three recordings and below 20% for four. The false positive rate is at most
+  0.16% for six recordings and 7.6% to 12.0% for the other three. One number for all
+  recordings hides this.
 - **Known recordings.** The Flow GBT, trained on the flows of all nine recordings, finds
   97.5% of the malicious flow snapshots in the test part, with a false positive rate of 0.43%
-  (ROC-AUC 0.990). These results are mostly SSDP Flood and OS Scan. It misses Mirai (0%
-  recall) and finds 44% of SSL Renegotiation ([section 4.1](#41-test-on-later-flows-of-the-same-recordings)).
-- **Early.** When the model gives an alert for a malicious flow, the alert comes at the
-  first packet of the flow in 20,111 of 20,126 cases
-  ([section 4.2](#42-packets-to-the-first-alert)). On the nine full captures in the
+  (ROC-AUC 0.990). This is a result for attacks that the model trained on, and it is mostly
+  SSDP Flood and OS Scan. It misses Mirai (0% recall) and finds 44% of SSL Renegotiation
+  ([section 4.2](#42-test-on-later-flows-of-the-same-recordings)).
+- **Early.** When the model gives an alert for a malicious flow of a known recording, the
+  alert comes at the first packet of the flow in 20,111 of 20,126 cases
+  ([section 4.3](#43-packets-to-the-first-alert)). On the nine full captures in the
   dashboard, 7 of 9 recordings have an alert within 0.3 s of the attack start
   ([section 4.5](#45-full-captures-in-the-dashboard)).
-- **A recording that the model did not see.** With one recording left out of the training,
-  the model gives a credible alert for five of nine attacks, and it finds 0% to 76% of the
-  malicious snapshots. The 97.5% is thus for attacks that the model trained on
-  ([section 4.3](#43-leave-one-recording-out)).
 - **Timing.** The flow features show the position in the recording for six of nine
   recordings. The alerts follow this signal in one recording only
   ([section 4.4](#44-timing-test)).
@@ -345,11 +355,93 @@ For the flow model, a Python extractor (`dpkt`) reads the PCAP file and the labe
 each recording and writes the flow snapshots to Parquet: 1,192,117 snapshots from the nine
 recordings.
 
-#### 3.2 Data schema
+#### 3.2 Database schema
 
-The project has no application database. The service keeps no data: it reads the model from
-a file, and it deletes each uploaded capture after it scores it. The data is in two Parquet
-datasets, one model file, and the SQLite file of MLflow.
+The project has one database: the SQLite file of MLflow (`results/mlflow/flow_gbt.db`), which
+records the training run. The other data is in files: two Parquet datasets and one model
+file. The service has no database and keeps no data: it reads the model from the file, and
+it deletes each uploaded capture after it scores it.
+
+This section gives the schema of each store: the relations between them, then the fields,
+types, and keys of each one.
+
+```mermaid
+erDiagram
+    EXPERIMENTS ||--o{ RUNS : "experiment_id"
+    RUNS ||--o{ PARAMS : "run_uuid"
+    RUNS ||--o{ METRICS : "run_uuid"
+    RUNS ||--o{ LATEST_METRICS : "run_uuid"
+    RUNS ||--o{ TAGS : "run_uuid"
+    RUNS ||--o| MODEL_FILE : "mlflow_run_id (not enforced)"
+    FLOW_SNAPSHOTS }o--|| MODEL_FILE : "63 features, schema hash (not enforced)"
+    PACKET_FEATURES
+
+    EXPERIMENTS {
+        INTEGER experiment_id PK
+        VARCHAR name
+        VARCHAR artifact_location
+    }
+    RUNS {
+        VARCHAR run_uuid PK
+        INTEGER experiment_id FK
+        VARCHAR status
+        BIGINT start_time
+        BIGINT end_time
+        VARCHAR artifact_uri
+    }
+    PARAMS {
+        VARCHAR key PK
+        VARCHAR run_uuid PK, FK
+        VARCHAR value
+    }
+    METRICS {
+        VARCHAR key PK
+        VARCHAR run_uuid PK, FK
+        BIGINT timestamp PK
+        BIGINT step PK
+        FLOAT value PK
+    }
+    LATEST_METRICS {
+        VARCHAR key PK
+        VARCHAR run_uuid PK, FK
+        FLOAT value
+    }
+    TAGS {
+        VARCHAR key PK
+        VARCHAR run_uuid PK, FK
+        VARCHAR value
+    }
+    MODEL_FILE {
+        string mlflow_run_id
+        string feature_schema_hash
+        int schema_version
+        array feature_names
+        array trees
+        float threshold
+    }
+    FLOW_SNAPSHOTS {
+        string capture PK
+        string flow_id PK
+        int64 snapshot_id PK
+        int64 timestamp_ns
+        int64 label_binary
+        mixed features_63
+    }
+    PACKET_FEATURES {
+        string attack PK
+        int64 idx PK
+        int8 label
+        float32 f0_to_f114
+    }
+```
+
+The SQLite file enforces the relations between the MLflow tables with foreign keys. The two
+relations to the model file are not enforced by a database: the model file has the
+`run_uuid` of its training run, and the service compares the feature names and the schema
+version of the model file with the feature code. The packet features have no relation to
+the other stores, because the flow model does not use them.
+
+The data moves between the stores as follows:
 
 ```
 Kaggle dataset: PCAP files, feature CSV files, label files
@@ -435,6 +527,81 @@ tables. The file has one run of the experiment `flow_gbt`.
 `runs.experiment_id` refers to `experiments`. `params`, `metrics`, `latest_metrics`, and
 `tags` refer to `runs` by `run_uuid`.
 
+The table definitions, from `sqlite3 results/mlflow/flow_gbt.db .schema` (MLflow makes these
+tables; the indexes, the check constraints, and the MLflow tables with no rows for this
+project are not shown):
+
+```sql
+CREATE TABLE experiments (
+    experiment_id     INTEGER      NOT NULL,
+    name              VARCHAR(256) NOT NULL,
+    artifact_location VARCHAR(256),
+    lifecycle_stage   VARCHAR(32),
+    creation_time     BIGINT,
+    last_update_time  BIGINT,
+    workspace         VARCHAR(63)  NOT NULL DEFAULT 'default',
+    CONSTRAINT experiment_pk PRIMARY KEY (experiment_id),
+    CONSTRAINT uq_experiments_workspace_name UNIQUE (workspace, name)
+);
+
+CREATE TABLE runs (
+    run_uuid         VARCHAR(32) NOT NULL,
+    name             VARCHAR(250),
+    source_type      VARCHAR(20),
+    source_name      VARCHAR(500),
+    entry_point_name VARCHAR(50),
+    user_id          VARCHAR(256),
+    status           VARCHAR(9),
+    start_time       BIGINT,
+    end_time         BIGINT,
+    source_version   VARCHAR(50),
+    lifecycle_stage  VARCHAR(20),
+    artifact_uri     VARCHAR(200),
+    experiment_id    INTEGER,
+    deleted_time     BIGINT,
+    CONSTRAINT run_pk PRIMARY KEY (run_uuid),
+    FOREIGN KEY (experiment_id) REFERENCES experiments (experiment_id)
+);
+
+CREATE TABLE params (
+    key      VARCHAR(250)  NOT NULL,
+    value    VARCHAR(8000) NOT NULL,
+    run_uuid VARCHAR(32)   NOT NULL,
+    CONSTRAINT param_pk PRIMARY KEY (key, run_uuid),
+    FOREIGN KEY (run_uuid) REFERENCES runs (run_uuid)
+);
+
+CREATE TABLE metrics (
+    key       VARCHAR(250) NOT NULL,
+    value     FLOAT        NOT NULL,
+    timestamp BIGINT       NOT NULL,
+    run_uuid  VARCHAR(32)  NOT NULL,
+    step      BIGINT       NOT NULL DEFAULT '0',
+    is_nan    BOOLEAN      NOT NULL DEFAULT '0',
+    CONSTRAINT metric_pk PRIMARY KEY (key, timestamp, step, run_uuid, value, is_nan),
+    FOREIGN KEY (run_uuid) REFERENCES runs (run_uuid)
+);
+
+CREATE TABLE latest_metrics (
+    key       VARCHAR(250) NOT NULL,
+    value     FLOAT        NOT NULL,
+    timestamp BIGINT,
+    step      BIGINT       NOT NULL,
+    is_nan    BOOLEAN      NOT NULL,
+    run_uuid  VARCHAR(32)  NOT NULL,
+    CONSTRAINT latest_metric_pk PRIMARY KEY (key, run_uuid),
+    FOREIGN KEY (run_uuid) REFERENCES runs (run_uuid)
+);
+
+CREATE TABLE tags (
+    key      VARCHAR(250) NOT NULL,
+    value    VARCHAR(8000),
+    run_uuid VARCHAR(32)  NOT NULL,
+    CONSTRAINT tag_pk PRIMARY KEY (key, run_uuid),
+    FOREIGN KEY (run_uuid) REFERENCES runs (run_uuid)
+);
+```
+
 **Model file** (`models/flow_gbt/flow_gbt.json`). The service reads only this file.
 
 | Field | Meaning |
@@ -503,49 +670,24 @@ The flow model and its training method come from the `evil_gbt_flow_model` branc
   result if its features show the position in the recording, with no knowledge of the
   attack. The test trains a model to tell early benign snapshots from late ones.
 
-`scripts/flow_checks.py` runs the checks of sections 4.2 to 4.4 (2026-12-01, in a cloud
-session; method and run times in `results/RUNS.md`). The checks of sections 4.3 and 4.4
+`scripts/flow_checks.py` runs the checks of sections 4.1, 4.3, and 4.4 (2026-12-01, in a cloud
+session; method and run times in `results/RUNS.md`). The checks of sections 4.1 and 4.4
 train a GBT with the settings of the flow model again. They do not use `models/flow_gbt/`.
 
 ### 4. Results
 
-#### 4.1 Test on later flows of the same recordings
+The sections are in order of importance for the question "does the model detect an attack?".
+Section 4.1 is the only test on data that the model did not see in any form: a full recording,
+and thus a full attack type. Sections 4.2, 4.3, and 4.5 use recordings that the model trained
+on. They show that the system works, not that it generalizes.
 
-Test results (the last 15% of the flows of each recording, by start time):
+| Test | Does the model know the recording? | Recall | False positive rate |
+|---|---|---|---|
+| Leave one recording out (4.1) | No | 0% to 76%, mean 34.6%, median 45.0%, all together 10.8% | 0.00% to 12.0% |
+| Later flows of the same recordings (4.2) | Yes | 97.5% all together, 0% to 100% for each recording | 0.43% all together |
+| Full captures in the dashboard (4.5) | Yes, most of each capture was training data | 97.9% all together | 141 false alarms |
 
-| Recording | Test snapshots | Malicious | Recall | False positive rate | ROC-AUC |
-|---|---|---|---|---|---|
-| SSDP Flood | 104,760 | 104,673 | 100.0% | 0.00% | 1.000 |
-| OS Scan | 19,680 | 19,678 | 99.9% | 0.00% | 1.000 |
-| Mirai | 7,560 | 2,706 | 0.0% | 0.35% | 0.601 |
-| Active Wiretap | 999 | 926 | 94.6% | 8.22% | 0.967 |
-| SSL Renegotiation | 980 | 929 | 44.1% | 0.00% | 0.976 |
-| Fuzzing | 286 | 270 | 100.0% | 0.00% | 1.000 |
-| SYN DoS | 264 | 175 | 100.0% | 0.00% | 1.000 |
-| ARP MitM | 88 | 16 | 87.5% | 0.00% | 0.981 |
-| Video Injection | 80 | 2 | 0.0% | 0.00% | 0.795 |
-
-- **The overall results are mostly SSDP Flood and OS Scan.** All test snapshots together give
-  ROC-AUC 0.990 and recall 97.5%, but Mirai has 0% recall, SSL Renegotiation 44%, and Video
-  Injection 0% (2 malicious test snapshots).
-- **The test is on the same nine networks and attacks as the training**, in later flows. It
-  does not show how the model works on a new network. Section 4.3 tests a recording that the
-  model did not see.
-- **A Kitsune capture is not a fair demo input.** Most of it was training data. For example,
-  the full Mirai capture gives 57.8% recall and 76 false alarms before the attack
-  (78 in all; section 4.5).
-- The time-ordered split puts few snapshots in some test parts (80 for Video Injection), so
-  these results are uncertain.
-
-#### 4.2 Packets to the first alert
-
-Table: `results/flow_packets_to_alert.csv`. The test part has
-22,080 malicious flows. The model in `models/flow_gbt/` gives an alert for 20,126 of them
-(91%), and for 20,111 of these at the first snapshot (after one packet). Mirai has no alert
-for its 1,942 malicious test flows. Active Wiretap has an alert for 6 of 9, with a median of
-20 packets. 16 of 3,204 benign test flows have an alert, all in Mirai.
-
-#### 4.3 Leave one recording out
+#### 4.1 Leave one recording out
 
 Table: `results/flow_leave_one_out.csv`. The model trains on the
 train part of eight recordings, the threshold comes from their validation part, and the test
@@ -566,13 +708,60 @@ with the alert rule 1 of 1, on the snapshots in time order.
 | Video Injection | 0.0% | 0.0% | 7.58% | 0.813 | 0.57 s | no |
 
 - **The model recognises the attacks that it trained on. It does not detect most new attack
-  types.** The recall of 97.5% is for later flows of known recordings.
+  types.** The recall of 97.5% is for later flows of known recordings. On the left-out
+  recordings, the mean recall is 34.6% and the median is 45.0%. All nine left-out recordings
+  together have 940,861 malicious snapshots, and the models find 10.8% of them. This number
+  is low because SSDP Flood has 80% of the malicious snapshots and a recall of 2.6%.
+- **The results are very different between recordings, and this is a limit of the project.**
+  Recall is from 0% (Video Injection) to 76.4% (Active Wiretap). The false positive rate is
+  at most 0.16% for six recordings, but 7.6%, 9.3%, and 12.0% for Video Injection, Mirai, and
+  Active Wiretap. The recording with the highest recall thus also has the highest false
+  positive rate, and its alert is not credible. No recording has a recall above 60% together
+  with a credible alert, except ARP MitM (64.2%, 134 malicious snapshots).
+- **Nine recordings are nine data points.** Each fold tests one attack type on one network
+  one time. The results do not give a confidence interval for a new attack.
 - The two recall columns do not have the same denominator: the first is the test part of the
   recording, the second is the full recording.
 - Fuzzing passes the credibility check with a recall of 1.2%, so it is not a useful detection.
 - For OS Scan, SYN DoS, ARP MitM, and Fuzzing the ROC-AUC is above 0.99 but the recall is
   much lower: the threshold from the other eight recordings is too high for the new one.
 - The placebo test accepts 1 of 54 false attack starts (Video Injection).
+
+#### 4.2 Test on later flows of the same recordings
+
+Test results (the last 15% of the flows of each recording, by start time):
+
+| Recording | Test snapshots | Malicious | Recall | False positive rate | ROC-AUC |
+|---|---|---|---|---|---|
+| SSDP Flood | 104,760 | 104,673 | 100.0% | 0.00% | 1.000 |
+| OS Scan | 19,680 | 19,678 | 99.9% | 0.00% | 1.000 |
+| Mirai | 7,560 | 2,706 | 0.0% | 0.35% | 0.601 |
+| Active Wiretap | 999 | 926 | 94.6% | 8.22% | 0.967 |
+| SSL Renegotiation | 980 | 929 | 44.1% | 0.00% | 0.976 |
+| Fuzzing | 286 | 270 | 100.0% | 0.00% | 1.000 |
+| SYN DoS | 264 | 175 | 100.0% | 0.00% | 1.000 |
+| ARP MitM | 88 | 16 | 87.5% | 0.00% | 0.981 |
+| Video Injection | 80 | 2 | 0.0% | 0.00% | 0.795 |
+
+- **The overall results are mostly SSDP Flood and OS Scan.** All test snapshots together give
+  ROC-AUC 0.990 and recall 97.5%, but Mirai has 0% recall, SSL Renegotiation 44%, and Video
+  Injection 0% (2 malicious test snapshots).
+- **The test is on the same nine networks and attacks as the training**, in later flows. It
+  does not show how the model works on a new network. Section 4.1 is the test on a recording that
+  the model did not see.
+- **A Kitsune capture is not a fair demo input.** Most of it was training data. For example,
+  the full Mirai capture gives 57.8% recall and 76 false alarms before the attack
+  (78 in all; section 4.5).
+- The time-ordered split puts few snapshots in some test parts (80 for Video Injection), so
+  these results are uncertain.
+
+#### 4.3 Packets to the first alert
+
+Table: `results/flow_packets_to_alert.csv`. The test part has
+22,080 malicious flows. The model in `models/flow_gbt/` gives an alert for 20,126 of them
+(91%), and for 20,111 of these at the first snapshot (after one packet). Mirai has no alert
+for its 1,942 malicious test flows. Active Wiretap has an alert for 6 of 9, with a median of
+20 packets. 16 of 3,204 benign test flows have an alert, all in Mirai.
 
 #### 4.4 Timing test
 
@@ -628,7 +817,7 @@ the first malicious snapshot to the first alert after it.
 
 - **The alert comes early.** 7 of 9 recordings have an alert within 0.3 s of the attack
   start. Mirai takes 1.4 s, and Video Injection has no alert.
-- **This is not an independent test.** Most of each capture was training data (section 4.1),
+- **This is not an independent test.** Most of each capture was training data (section 4.2),
   so the results show that the system works end to end, not how well it detects new traffic.
   921,572 of 940,861 malicious snapshots have an alert; 81% of them are in SSDP Flood.
 - The results are not in a table file in `results/`. Run the Mirai capture again
@@ -637,14 +826,18 @@ the first malicious snapshot to the first alert after it.
 
 ### 5. Limits
 
-- **The model does not detect most attack types that it did not train on** (section 4.3).
-  Each attack type is in one recording, so the model has one example of each.
+- **The model does not detect most attack types that it did not train on** (section 4.1).
+  Each attack type is in one recording, so the model has one example of each. A good result
+  on later flows of a known recording does not show that the model detects a new attack.
+- **The results are very different between recordings.** On a left-out recording, recall is
+  from 0% to 76% and the false positive rate is from 0.00% to 12.0%. On known recordings,
+  recall is from 0% to 100%. The project cannot say which result a new network would get.
 - **Mirai is not detected in the test part** (0% recall), and the full Mirai capture gives
   76 false alarms before the attack (78 in all).
 - **The flow features show the position in the recording** for six of nine recordings
   (section 4.4). The effect on the model in `models/flow_gbt/` was not measured, and no
   time-matched training was done for the flow model.
-- **The checks of sections 4.3 and 4.4 train the model again.** They test the method, not
+- **The checks of sections 4.1 and 4.4 train the model again.** They test the method, not
   the model file that the service uses.
 - **Some test parts are small** (80 snapshots for Video Injection), so those results are
   uncertain.
@@ -669,14 +862,78 @@ A production system would need:
 4. A threshold for each network, and a lower false alarm rate.
 5. Live capture.
 
-### 7. Conclusions
+### 7. Conclusions, lessons, and future work
 
-1. **The flow model is strong on attacks that it knows.** It finds 97.5% of the malicious
-   snapshots of known recordings, and its alert comes at the first packet of a flow.
-2. **It is not yet a detector of new attacks.** On a recording that it did not see, it gives
-   a credible alert for five of nine attacks and finds 0% to 76% of the malicious snapshots.
-3. **One good test result is not sufficient.** A model must be tested on traffic that it did
-   not see, and the time and the cause of its alerts must be examined.
+#### 7.1 Conclusions
+
+1. **The flow model is not yet a detector of new attacks, and this is the main result.** On a
+   recording that it did not see, it finds 0% to 76% of the malicious snapshots (mean 34.6%,
+   median 45.0%), and its alert is credible for five of nine attacks.
+2. **The results are very different between recordings.** Three left-out recordings have a
+   false positive rate of 7.6% to 12.0%, and four have a recall below 20%. No one number
+   describes the model.
+3. **The flow model is strong on attacks that it knows.** It finds 97.5% of the malicious
+   snapshots in later flows of known recordings, and its alert comes at the first packet of a
+   flow. This shows that the model can recognise an attack that it trained on. It does not
+   show generalization.
+4. **The pipeline works end to end.** Spark makes the features and trains the model, MLflow
+   records the run, and a NumPy service with no Spark gives the same probabilities as Spark
+   (largest difference 1.7e-16 on 1,192,117 snapshots).
+
+#### 7.2 Lessons
+
+1. **The split decides what a result means.** The same method gives a recall of 97.5% with a
+   split by time in each recording, and a mean recall of 34.6% with a split by recording.
+   Only the second split answers the question of the project, so a report must give it
+   first.
+2. **A result for all data together can hide a failure.** SSDP Flood and OS Scan have 92% of
+   the test snapshots. The overall recall of 97.5% includes 0% for Mirai.
+3. **A model can learn the recording and not the attack.** In the first experiments on the
+   115 packet features, the supervised models used the position in the recording: with
+   time-matched training, the ROC-AUC of ARP MitM went from 0.980 to 0.548. We found this
+   only because we made a test for it. The flow features have the same signal in six of nine
+   recordings (section 4.4).
+4. **A good ROC-AUC is not a good detector.** Four left-out recordings have a ROC-AUC above
+   0.99 and a recall of 1% to 64%, because the threshold from other recordings does not fit
+   the new one. The threshold must be tested with the model.
+5. **An alert needs a check, not only a time.** Fuzzing passes the credibility check with a
+   recall of 1.2%, and the first alert of a capture can be one isolated false alarm. The
+   credibility check, the placebo test, and the sustained alert came from such cases.
+6. **Use one feature extractor for training and for the service.** The first experiments
+   used the feature files of the dataset, which a service cannot calculate for a new
+   capture. The flow model uses the PCAP files, and a hash of the feature schema in the model
+   file stops a model with other features.
+7. **A simple export makes the service small.** The trees of a Spark GBT are arrays. The
+   export to JSON and NumPy removed Spark and Java from the service, and a comparison of all
+   snapshots showed that the export is correct.
+8. **Keep a record of each run and of each correction.** `results/RUNS.md` has the runs and
+   the earlier conclusions that later results corrected. Without it, we could not have
+   separated the correct results from the superseded ones.
+
+#### 7.3 Future work
+
+In order of importance:
+
+1. **Use the left-out recording as the measure for each model change.** Select features and
+   settings by the leave-one-out results, not by the test on known recordings.
+2. **More data for each attack type.** Add recordings of the same attack types from other
+   networks and other public datasets, so that a left-out recording is not also the only
+   example of its attack. Then test on a network that is in no training recording.
+3. **Set the threshold for each network.** Calibrate the threshold on benign traffic of the
+   new network. This is the direct correction for the four recordings with a ROC-AUC above
+   0.99 and a recall of 64% or less.
+4. **Remove the timing signal from the flow features.** Do time-matched training for the flow
+   model, limit or remove `flow_duration_ns`, `packet_count`, and `bytes_forward` for long
+   flows, and measure the effect on the model that the service uses.
+5. **Find the cause of the failures.** Mirai has 0% recall on known data and a false positive
+   rate of 9.3% when left out. Active Wiretap and Video Injection have false positive rates
+   of 12.0% and 7.6%.
+6. **Give the uncertainty.** Repeat the folds with other seeds, and give an interval for each
+   result. Some test parts have fewer than 100 snapshots.
+7. **Combine the flow model with a model of normal traffic.** A model that learns only
+   benign traffic needs no example of an attack. The PCA baseline of the earlier work was
+   such a model, on the feature files of the dataset.
+8. **Live capture**, and a table file in `results/` for the dashboard results of section 4.5.
 
 ### 8. Records
 
@@ -689,9 +946,9 @@ The flow model:
 mlflow ui --backend-store-uri sqlite:///results/mlflow/flow_gbt.db
 ```
 
-- `results/flow_gbt_test_by_recording.csv` has the test results of section 4.1.
+- `results/flow_gbt_test_by_recording.csv` has the test results of section 4.2.
   `results/flow_packets_to_alert.csv`, `results/flow_leave_one_out.csv`, and
-  `results/flow_clock_auc.csv` have the results of sections 4.2 to 4.4. The results of
+  `results/flow_clock_auc.csv` have the results of sections 4.3, 4.1, and 4.4. The results of
   section 4.5 come from the dashboard and have no table file.
 - `results/RUNS.md` lists each run: the notebook version, the code version, the run time,
   the log, and the corrections that later results made.
